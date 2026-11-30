@@ -22,7 +22,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=mwubq9b0">
+<link rel="stylesheet" href="style.css?v=mx2uyqqj">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"팀장으로 승진했는데, 무엇부터 해야 할지 모르겠다면","description":"팀장으로 승진하면 일의 기준, 시간 쓰는 법, 동료와의 거리가 한꺼번에 바뀝니다. 팀장 승진 후 역할이 어떻게 달라지는지, 첫 3개월에 무엇부터 해야 하는지, 회사가 어떻게 도와야 하는지 정리했습니다.","datePublished":"2026-09-05","author":{"@type":"Organization","name":"카네기코스"},"dateModified":"2026-11-22"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"팀장 승진 후 교육은 언제 받는 게 좋은가요?","acceptedAnswer":{"@type":"Answer","text":"발령 직후보다 한두 달 뒤가 좋습니다. 실제로 부딪혀 본 문제가 있어야 교육 내용이 내 이야기로 들립니다. 다만 반년을 넘기면 실무자 방식이 굳어져 바꾸기 어려워집니다."}},{"@type":"Question","name":"실무를 놓으면 팀 성과가 떨어질까 걱정됩니다.","acceptedAnswer":{"@type":"Answer","text":"단기간은 그럴 수 있습니다. 그래서 한꺼번에 놓지 않고 복구 가능한 일부터 순서대로 넘깁니다. 반년 뒤를 보면 팀원이 크는 팀이 팀장 혼자 뛰는 팀보다 성과가 높습니다."}}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://leadershipcourse.co.kr/"},{"@type":"ListItem","position":2,"name":"기업 맞춤 교육","item":"https://leadershipcourse.co.kr/corporate.html"},{"@type":"ListItem","position":3,"name":"팀장 승진 후 역할","item":"https://leadershipcourse.co.kr/topic-new-manager-role.html"}]}</script>
@@ -163,7 +163,7 @@
           <b>수집 항목</b>: 이름, 연락처, 소속, 직급(적은 경우), 문의 과정, 문의 지역, 문의 내용(적은 경우). 신청 일시와 신청한 페이지 주소도 함께 저장됩니다.<br>
           <b>이용 목적</b>: 상담 연락과 과정 일정·수강료·접수 절차 안내<br>
           <b>보관</b>: 접수 내용은 운영자가 관리하는 구글 시트에 저장되고 담당자에게 메일로 전달됩니다. 서비스 서버가 국외에 있을 수 있습니다.<br>
-          동의하지 않으실 수 있습니다. 동의하지 않으시면 온라인 상담 신청은 할 수 없고, 전화 상담은 그대로 이용하실 수 있습니다.
+          동의하지 않으실 수 있습니다. 동의하지 않으시면 상담 신청을 보낼 수 없습니다.
         </div>
       </details>
       <button type="submit" class="btn btn-gold form-submit">상담 신청하기</button>
@@ -202,7 +202,7 @@
       var qs = Object.keys(data).map(function(k){ return encodeURIComponent(k)+'='+encodeURIComponent(data[k]); }).join('&');
       var settled = false;
       function showDone(){ form.querySelectorAll('.form-row, .form-agree, .agree-detail, .form-submit, .form-fine').forEach(function(el){ el.style.display = 'none'; }); document.getElementById('consultDone').hidden = false; }
-      function showFail(){ btn.disabled = false; btn.textContent = origTxt; alert("접수가 전달되지 않았습니다. 인터넷 연결을 확인하고 다시 보내 주세요. 급하시면 화면의 전화 상담 버튼으로 연락 주셔도 됩니다."); }
+      function showFail(){ btn.disabled = false; btn.textContent = origTxt; alert("접수가 전달되지 않았습니다. 인터넷 연결을 확인하고 다시 보내 주세요."); }
       function finish(ok){ if(settled) return; settled = true; if(ok) showDone(); else showFail(); }
       if(!EP){ console.warn("FORM_ENDPOINT 미설정 — 데모 모드(시트 기록 없음)"); setTimeout(function(){ finish(true); }, 500); return; }
       /* GAS 는 CORS 헤더가 없어 응답은 못 읽지만, no-cors fetch 는 서버에 닿으면 resolve·못 닿으면 reject 라 "전달됐는지"는 구분된다.
@@ -273,7 +273,6 @@
   </div>
 </footer>
 <div class="float-bar">
-  <a class="float-tel" href="tel:01026355114" aria-label="전화 상담 010-2635-5114">전화 상담</a>
   <a class="float-cta" href="#consult">상담 신청</a>
 </div>
 <script defer src="https://xn--vb0by3y5wigqb.com/t.js" data-site="carnegie"></script>

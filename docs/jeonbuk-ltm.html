@@ -15,15 +15,15 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ko_KR">
 <meta property="article:published_time" content="2026-08-24T00:00:00+09:00">
-<meta property="article:modified_time" content="2026-10-25T00:00:00+09:00">
+<meta property="article:modified_time" content="2026-11-25T00:00:00+09:00">
 <meta name="google-site-verification" content="VX3_rCXNNSHvHSQZHKBdGHgiPDfJ0M2wZ6wJtFcq_YU">
 <meta name="naver-site-verification" content="dbd104a111caeca5379e2fd4b5e27f55a5eec692">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=mwubq9b0">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Course","name":"전북(전주) 매니저 리더십 코스","description":"전북(전주) 매니저 리더십 · 중간관리자 교육 — 팀의 비전·목표·역할·회의·피드백까지, 팀 핵심 운영 프로세스를 직접 설계하는 실행형 매니저 과정","provider":{"@type":"Organization","name":"데일카네기 공개과정"},"datePublished":"2026-08-24","dateModified":"2026-10-25"}</script>
+<link rel="stylesheet" href="style.css?v=mx2uyqqj">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Course","name":"전북(전주) 매니저 리더십 코스","description":"전북(전주) 매니저 리더십 · 중간관리자 교육 — 팀의 비전·목표·역할·회의·피드백까지, 팀 핵심 운영 프로세스를 직접 설계하는 실행형 매니저 과정","provider":{"@type":"Organization","name":"데일카네기 공개과정"},"datePublished":"2026-08-24","dateModified":"2026-11-25"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://leadershipcourse.co.kr/"},{"@type":"ListItem","position":2,"name":"지역별 안내","item":"https://leadershipcourse.co.kr/#regions"},{"@type":"ListItem","position":3,"name":"전북(전주)","item":"https://leadershipcourse.co.kr/jeonbuk.html"},{"@type":"ListItem","position":4,"name":"전북(전주) 매니저 리더십 코스","item":"https://leadershipcourse.co.kr/jeonbuk-ltm.html"}]}</script>
 </head>
 <body>
@@ -206,7 +206,7 @@
           <b>수집 항목</b>: 이름, 연락처, 소속, 직급(적은 경우), 문의 과정, 문의 지역, 문의 내용(적은 경우). 신청 일시와 신청한 페이지 주소도 함께 저장됩니다.<br>
           <b>이용 목적</b>: 상담 연락과 과정 일정·수강료·접수 절차 안내<br>
           <b>보관</b>: 접수 내용은 운영자가 관리하는 구글 시트에 저장되고 담당자에게 메일로 전달됩니다. 서비스 서버가 국외에 있을 수 있습니다.<br>
-          동의하지 않으실 수 있습니다. 동의하지 않으시면 온라인 상담 신청은 할 수 없고, 전화 상담은 그대로 이용하실 수 있습니다.
+          동의하지 않으실 수 있습니다. 동의하지 않으시면 상담 신청을 보낼 수 없습니다.
         </div>
       </details>
       <button type="submit" class="btn btn-gold form-submit">상담 신청하기</button>
@@ -245,7 +245,7 @@
       var qs = Object.keys(data).map(function(k){ return encodeURIComponent(k)+'='+encodeURIComponent(data[k]); }).join('&');
       var settled = false;
       function showDone(){ form.querySelectorAll('.form-row, .form-agree, .agree-detail, .form-submit, .form-fine').forEach(function(el){ el.style.display = 'none'; }); document.getElementById('consultDone').hidden = false; }
-      function showFail(){ btn.disabled = false; btn.textContent = origTxt; alert("접수가 전달되지 않았습니다. 인터넷 연결을 확인하고 다시 보내 주세요. 급하시면 화면의 전화 상담 버튼으로 연락 주셔도 됩니다."); }
+      function showFail(){ btn.disabled = false; btn.textContent = origTxt; alert("접수가 전달되지 않았습니다. 인터넷 연결을 확인하고 다시 보내 주세요."); }
       function finish(ok){ if(settled) return; settled = true; if(ok) showDone(); else showFail(); }
       if(!EP){ console.warn("FORM_ENDPOINT 미설정 — 데모 모드(시트 기록 없음)"); setTimeout(function(){ finish(true); }, 500); return; }
       /* GAS 는 CORS 헤더가 없어 응답은 못 읽지만, no-cors fetch 는 서버에 닿으면 resolve·못 닿으면 reject 라 "전달됐는지"는 구분된다.
@@ -312,11 +312,10 @@
 <a href="yeosu.html">여수</a></div>
       </div>
     </div>
-    <p class="footer-fine">데일카네기 공개과정 안내 페이지 · 과정 일정과 수강료는 사정에 따라 변경될 수 있습니다. 문의는 상담 신청 양식을 이용해 주세요.<span class="footer-note">광고전화는 정중히 사절합니다.</span><span class="footer-date">정보 업데이트 2026.10.25</span></p>
+    <p class="footer-fine">데일카네기 공개과정 안내 페이지 · 과정 일정과 수강료는 사정에 따라 변경될 수 있습니다. 문의는 상담 신청 양식을 이용해 주세요.<span class="footer-note">광고전화는 정중히 사절합니다.</span><span class="footer-date">정보 업데이트 2026.11.25</span></p>
   </div>
 </footer>
 <div class="float-bar">
-  <a class="float-tel" href="tel:01026355114" aria-label="전화 상담 010-2635-5114">전화 상담</a>
   <a class="float-cta" href="#consult">상담 신청</a>
 </div>
 <script defer src="https://xn--vb0by3y5wigqb.com/t.js" data-site="carnegie"></script>
