@@ -229,9 +229,11 @@ function crumbsJsonld(trail, pageUrl) {
 // 404는 /a/b/c 같은 하위 주소에서도 뜨므로 상대 경로(style.css·assets/·index.html)가 전부 깨진다 → 루트 기준(/)으로 바꾼다.
 //   <base href>를 쓰면 #consult 같은 페이지 안 앵커까지 홈으로 튀어 상담 팝업이 안 열린다 (2026-09-30 점검 A2)
 const rootLinks = (html) => html.replace(/(?<![\w-])(href|src)="(?!(?:https?:)?\/\/|\/|#|tel:|mailto:|data:|javascript:)([^"]*)"/g, '$1="/$2"');
-function page({ file, title, desc, body, hero = "", jsonld = null, crumbs = null, noindex = false }) {
+// selfPath·headStyle 은 문의 남기기 ask.html 만 쓴다(2026-12-03) — 주소를 /ask 로 두고 noindex 이면서 canonical 은 자기 주소, 그 장에만 <style>.
+//   다른 페이지는 둘 다 넘기지 않으므로 출력이 한 글자도 바뀌지 않는다
+function page({ file, title, desc, body, hero = "", jsonld = null, crumbs = null, noindex = false, selfPath = null, headStyle = "" }) {
   desc = fitDesc(desc);
-  const url = `${BASE_URL}/${file === "index.html" ? "" : file}`;
+  const url = `${BASE_URL}/${selfPath != null ? selfPath : file === "index.html" ? "" : file}`;
   const isHome = file === "index.html";
 
   // 날짜: 기존 JSON-LD에 실제 발행일(칼럼 Article 등)이 있으면 그 값을 우선
@@ -260,7 +262,7 @@ function page({ file, title, desc, body, hero = "", jsonld = null, crumbs = null
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-${noindex ? `<meta name="robots" content="noindex,follow">` : `<link rel="canonical" href="${url}">`}
+${noindex ? `<meta name="robots" content="noindex,follow">${selfPath != null ? `\n<link rel="canonical" href="${url}">` : ""}` : `<link rel="canonical" href="${url}">`}
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
@@ -278,7 +280,7 @@ ${noindex ? `<meta name="robots" content="noindex,follow">` : `<link rel="canoni
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="style.css?v=${CSS_VER}">
-${ldScripts}
+${ldScripts}${headStyle ? `\n<style>${headStyle}</style>` : ""}
 </head>
 <body>
 ${PREP && file !== "next-term.html" && file !== "index.html" ? `<div class="prep-bar"><div class="wrap"><a href="next-term.html"><span class="pb-lead">${YEAR_LABEL} 과정은 ${MOST} 개강했습니다 · </span><b>${PREP_LINE}</b> <span class="pb-go">자세히 보기 →</span></a></div></div>` : ""}
@@ -2705,6 +2707,44 @@ ${consultSection()}`;
   return page({ file: "404.html", title: "페이지를 찾을 수 없습니다 | 카네기코스", desc: "요청하신 주소의 페이지가 없습니다. 데일카네기 공개과정의 개강 일정과 과정 안내는 홈에서 볼 수 있습니다.", hero, body, noindex: true });
 }
 
+// 문의 남기기 ask.html — 주소 https://leadershipcourse.co.kr/ask (2026-12-03 사장님: 전화를 못 받았을 때 이 주소를 문자로 보낸다)
+//   상담 폼은 consultSection() 그대로(칸 name·id·검사·GAS 전송·완료 화면·t.js 집계 같음) — 다만 이 장에서는 팝업이 아니라 처음부터 펼쳐 둔다:
+//   팝업 껍데기(consult-ov·consult-box·닫기 단추)를 벗기면 팝업 스크립트가 consultOv 를 못 찾아 그냥 끝나고, #consult 링크는 이 폼으로 내려온다.
+//   폼 위 안내(상담 신청·접수 안내 목록)는 두 줄 인사로 바꾸고, 동의 안내의 전화 권유 꼬리만 이 장에서 뺀다. 전송 실패 알림 문장은 공용 코드라 그대로.
+//   전화 버튼(.float-bar 안 tel:)·사전 안내 띠는 이 장의 <style> 로만 숨긴다(공용 style.css 는 그대로 — 고치면 전 페이지 해시가 바뀐다).
+//   noindex · canonical 자기 주소 · 사이트맵·RSS 에 넣지 않는다(pages 목록 밖에서 따로 쓴다). 다른 페이지에서 링크하지 않는다.
+function buildAsk() {
+  const swap = (s, from, to) => {
+    const hit = from instanceof RegExp ? from.test(s) : s.includes(from);
+    if (!hit) throw new Error(`ask.html: 상담 폼 틀에서 바꿀 자리를 찾지 못했습니다 — ${String(from).slice(0, 60)}`);
+    return s.replace(from, to);
+  };
+  let form = consultSection();
+  form = swap(form, `<div class="consult-ov" id="consultOv" hidden>\n  <div class="consult-box">\n  <button type="button" class="consult-x" aria-label="닫기">✕</button>\n`, `<div class="ask-page">\n  <div class="ask-box">\n`);
+  form = swap(form, /<div class="consult-copy">[\s\S]*?<\/ul>\s*<\/div>/, `<div class="consult-copy">
+      <h1>전화를 받지 못해 죄송합니다</h1>
+      <p>여기에 남겨 주시면 확인하는 대로 연락드리겠습니다.</p>
+    </div>`);
+  form = swap(form, "동의하지 않으시면 온라인 상담 신청은 할 수 없고, 전화 상담은 그대로 이용하실 수 있습니다.", "동의하지 않으시면 온라인 상담 신청은 할 수 없습니다.");
+  const headStyle = [
+    ".float-bar,.prep-bar{display:none!important}",
+    ".ask-page .consult{padding:30px 0 52px}",
+    ".ask-page .consult-grid{grid-template-columns:1fr;gap:18px;max-width:640px}",
+    ".ask-page .consult-copy h1{font-size:clamp(22px,3vw,28px);font-weight:800;line-height:1.35;margin-bottom:6px}",
+    ".ask-page .consult-copy>p{margin-bottom:0}",
+    "@media(max-width:640px){.ask-page .consult{padding:18px 0 34px}.ask-page .consult-grid{gap:14px}.ask-page .consult-form{padding:18px}}",
+  ].join("");
+  return page({
+    file: "ask.html",
+    selfPath: "ask",
+    title: "문의 남기기 | 카네기코스",
+    desc: "전화를 받지 못해 죄송합니다. 여기에 남겨 주시면 확인하는 대로 연락드리겠습니다.",
+    body: form,
+    noindex: true,
+    headStyle,
+  });
+}
+
 // ------------------------------------------------------------
 // 다음 기수 사전 안내 페이지 next-term.html (2026-10-15 사장님 — CEO 과정 문의가 많은데 올해 기수는 대부분 개강)
 //   ⚠ 카네기 일정은 모집 인원·신청 상황에 따라 자주 바뀐다(같은 날 사장님) — 내년 개강일·교육비를 단정하지 말고
@@ -3035,6 +3075,9 @@ for (const slug of Object.keys(REGIONS)) for (const k of COMBO_COURSES) pages.pu
 pages.push(build404());
 
 for (const p of pages) fs.writeFileSync(path.join(OUT, p.file), p.html);
+// 문의 남기기 — pages 밖에서 따로 쓴다(사이트맵·RSS·페이지 수에 들어가지 않게, 2026-12-03)
+const ASK = buildAsk();
+fs.writeFileSync(path.join(OUT, ASK.file), ASK.html);
 fs.writeFileSync(path.join(OUT, "style.css"), CSS);
 
 // assets 복사
@@ -3104,7 +3147,7 @@ ${rssItems}
 </channel>
 </rss>`);
 
-console.log(`생성 완료: ${pages.length - 1}개 페이지 + 404.html + style.css + sitemap.xml + robots.txt → docs/`);
+console.log(`생성 완료: ${pages.length - 1}개 페이지 + 404.html + ask.html + style.css + sitemap.xml + robots.txt → docs/`);
 if (!FORM_ENDPOINT) console.warn("⚠ FORM_ENDPOINT가 비어 있습니다 — 상담 양식이 데모 모드입니다. gas-form.gs 배포 후 data.js에 /exec 주소를 넣고 재생성하세요.");
 
 // 검색 결과 설명문 길이 맞춤 (2026-10-02 사장님 지시 "너무 긴 설명이라 잘리는 것 수정").
