@@ -149,11 +149,13 @@ a{color:inherit;text-decoration:none}
 .offer-meta dd{color:var(--ink)}
 
 /* floating cta */
-/* 우하단 [상담 신청] 하나 — 2026-11-30 사장님 지시로 전화 버튼을 뺐다 — 상담은 상담 신청(폼)으로만, PC·모바일 모두. 다시 넣지 말 것. #consult가 보이면 숨고(opacity) 자리는 유지 */
+/* 우하단 [전화 상담][상담 신청] — 전화 버튼은 이 플로팅 하나만 (2026-09-17). 상담 신청만 #consult가 보이면 숨고(opacity) 자리는 유지 */
 .float-bar{position:fixed;right:16px;bottom:18px;z-index:60;display:flex;align-items:center;gap:8px}
-.float-cta{font-weight:800;font-size:15px;padding:13px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.28);transition:.2s;white-space:nowrap}
+.float-cta,.float-tel{font-weight:800;font-size:15px;padding:13px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.28);transition:.2s;white-space:nowrap}
 .float-cta{background:var(--gold);color:var(--green-dark)}
-@media(max-width:400px){.float-bar{right:12px;bottom:14px}.float-cta{font-size:14.5px;padding:12px 18px}}
+.float-tel{background:var(--green);color:#fff}
+.float-tel:hover{background:var(--green-2)}
+@media(max-width:400px){.float-bar{right:12px;bottom:14px}.float-cta,.float-tel{font-size:14.5px;padding:12px 18px}}
 .float-cta:hover{background:var(--gold-soft)}
 .float-cta.hide{opacity:0;pointer-events:none;transform:translateY(8px)}
 

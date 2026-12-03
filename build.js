@@ -318,6 +318,7 @@ ${body}
 </main>
 ${footer(dateLabel)}
 <div class="float-bar">
+  <a class="float-tel" href="tel:${PHONE.tel}" aria-label="전화 상담 ${PHONE.display}">전화 상담</a>
   <a class="float-cta" href="#consult">상담 신청</a>
 </div>
 <script defer src="https://xn--vb0by3y5wigqb.com/t.js" data-site="carnegie"></script>
@@ -635,7 +636,7 @@ function consultSection(preset = {}) {
           <b>수집 항목</b>: 이름, 연락처, 소속, 직급(적은 경우), 문의 과정, 문의 지역, 문의 내용(적은 경우). 신청 일시와 신청한 페이지 주소도 함께 저장됩니다.<br>
           <b>이용 목적</b>: 상담 연락과 과정 일정·수강료·접수 절차 안내<br>
           <b>보관</b>: 접수 내용은 운영자가 관리하는 구글 시트에 저장되고 담당자에게 메일로 전달됩니다. 서비스 서버가 국외에 있을 수 있습니다.<br>
-          동의하지 않으실 수 있습니다. 동의하지 않으시면 상담 신청을 보낼 수 없습니다.
+          동의하지 않으실 수 있습니다. 동의하지 않으시면 온라인 상담 신청은 할 수 없고, 전화 상담은 그대로 이용하실 수 있습니다.
         </div>
       </details>
       <button type="submit" class="btn btn-gold form-submit">상담 신청하기</button>
@@ -674,7 +675,7 @@ function consultSection(preset = {}) {
       var qs = Object.keys(data).map(function(k){ return encodeURIComponent(k)+'='+encodeURIComponent(data[k]); }).join('&');
       var settled = false;
       function showDone(){ form.querySelectorAll('.form-row, .form-agree, .agree-detail, .form-submit, .form-fine').forEach(function(el){ el.style.display = 'none'; }); document.getElementById('consultDone').hidden = false; }
-      function showFail(){ btn.disabled = false; btn.textContent = origTxt; alert("접수가 전달되지 않았습니다. 인터넷 연결을 확인하고 다시 보내 주세요."); }
+      function showFail(){ btn.disabled = false; btn.textContent = origTxt; alert("접수가 전달되지 않았습니다. 인터넷 연결을 확인하고 다시 보내 주세요. 급하시면 화면의 전화 상담 버튼으로 연락 주셔도 됩니다."); }
       function finish(ok){ if(settled) return; settled = true; if(ok) showDone(); else showFail(); }
       if(!EP){ console.warn("FORM_ENDPOINT 미설정 — 데모 모드(시트 기록 없음)"); setTimeout(function(){ finish(true); }, 500); return; }
       /* GAS 는 CORS 헤더가 없어 응답은 못 읽지만, no-cors fetch 는 서버에 닿으면 resolve·못 닿으면 reject 라 "전달됐는지"는 구분된다.
@@ -1542,7 +1543,7 @@ function dccIntroHtml(slug) {
     <ul class="check-list" style="margin-top:14px">
       <li>대상: 성과 향상과 리더십 역량 증진을 원하는 모든 성인</li>
       <li>구성: 주 1회(3.5시간) × 8주 — 매주 도전 과제를 수행하며 변화를 체감하는 실습형 과정</li>
-      <li>${r.name} 개설: 현재 공개과정 일정은 아래 지역에서 운영 중이며, 기업·단체 단위 ${r.name} 맞춤 개설(${b.label} 관할)은 하단 상담 신청으로 문의하실 수 있습니다</li>
+      <li>${r.name} 개설: 현재 공개과정 일정은 아래 지역에서 운영 중이며, 기업·단체 단위 ${r.name} 맞춤 개설(${b.label} 관할)은 하단 상담 신청이나 전화 상담으로 문의하실 수 있습니다</li>
     </ul>
     ${dccRows.length ? `<h3 class="sec-title-sm" style="margin-top:26px">현재 접수 중인 데일카네기 코스 일정</h3>${scheduleTable(dccRows, { label: "데일카네기 코스 개강 일정표" })}` : ""}
     <p class="sec-sub" style="margin-top:14px"><a href="${comboFile(slug, "dcc")}">${r.name} 데일카네기 코스 안내 →</a> · <a href="dcc.html">DCC 과정 상세(커리큘럼·기대 효과) →</a></p>
@@ -2138,11 +2139,13 @@ a{color:inherit;text-decoration:none}
 .offer-meta dd{color:var(--ink)}
 
 /* floating cta */
-/* 우하단 [상담 신청] 하나 — 2026-11-30 사장님 지시로 전화 버튼을 뺐다 — 상담은 상담 신청(폼)으로만, PC·모바일 모두. 다시 넣지 말 것. #consult가 보이면 숨고(opacity) 자리는 유지 */
+/* 우하단 [전화 상담][상담 신청] — 전화 버튼은 이 플로팅 하나만 (2026-09-17). 상담 신청만 #consult가 보이면 숨고(opacity) 자리는 유지 */
 .float-bar{position:fixed;right:16px;bottom:18px;z-index:60;display:flex;align-items:center;gap:8px}
-.float-cta{font-weight:800;font-size:15px;padding:13px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.28);transition:.2s;white-space:nowrap}
+.float-cta,.float-tel{font-weight:800;font-size:15px;padding:13px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.28);transition:.2s;white-space:nowrap}
 .float-cta{background:var(--gold);color:var(--green-dark)}
-@media(max-width:400px){.float-bar{right:12px;bottom:14px}.float-cta{font-size:14.5px;padding:12px 18px}}
+.float-tel{background:var(--green);color:#fff}
+.float-tel:hover{background:var(--green-2)}
+@media(max-width:400px){.float-bar{right:12px;bottom:14px}.float-cta,.float-tel{font-size:14.5px;padding:12px 18px}}
 .float-cta:hover{background:var(--gold-soft)}
 .float-cta.hide{opacity:0;pointer-events:none;transform:translateY(8px)}
 

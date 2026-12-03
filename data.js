@@ -15,7 +15,8 @@ const NEXT_TERM = "2027년 하반기";
 // 비어 있으면 빌드 시 경고가 출력되고, 폼은 데모 모드(시트 기록 없이 완료 화면)로 동작
 const FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbwM_RUWCIPUWOAheguPujsuIAQ_XcxshA7SIbkLr_IBmOCalGZQI-B3qoZCXZsyeUrB/exec";
 
-// 전화 상담 버튼 번호 — 2026-11-30 사장님 지시로 전화 버튼을 뺐다 — 상담은 상담 신청(폼)으로만, PC·모바일 모두. 다시 넣지 말 것. 값은 대시보드 등록·옛 기록용으로만 남긴다(화면에 링크·글자로 내지 말 것)
+// 따라다니는 전화 상담 버튼 번호 (2026-09-17 사용자 지정 — 전화 버튼은 우하단 플로팅 하나만 둔다)
+//   2026-11-30 사장님 지시로 뺐다가 2026-12-03 사장님 "모든사이트 모바일에 전화버튼 다시"로 되살렸다 — PC 는 t.js 가 누를 때 번호 창을 띄운다
 // ※ 아래 BRANCH의 지사 대표번호(본문 안내·JSON-LD)와는 별개
 const PHONE = { display: "010-2635-5114", tel: "01026355114" };
 
