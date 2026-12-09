@@ -20,6 +20,8 @@ const fee = (v) => (v == null ? "상담 시 안내" : v.toLocaleString("ko-KR") 
 // 행의 수강료 — 본사 금액을 받기 전 지난 기수 기준으로 넣은 값(data.js feeEst)은 '(예정)'을 붙인다 (2026-12-02 사장님)
 const feeOf = (r) => fee(r.fee) + (r.fee != null && r.feeEst ? " (예정)" : "");
 const FEE_EST_NOTE = "수강료는 지난 기수 기준 예정 금액으로, 본사 확정 때 바뀔 수 있습니다.";
+// 일정표 아래 안내 — 본사 금액이 정해진 기수와 섞인 표에서 모든 금액이 예정으로 읽히지 않게 '(예정)'이 붙은 줄만 가리킨다 (2026-12-09)
+const FEE_EST_TABLE_NOTE = "‘(예정)’이 붙은 수강료는 지난 기수 기준 금액으로, 본사 확정 때 바뀔 수 있습니다.";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // ------------------------------------------------------------
@@ -38,12 +40,14 @@ const isoDay = D.isoDay;
 const ST_LABEL = { open: "접수 중", soon: "마감 임박", past: "개강 완료", done: "종료", tba: "일정 문의" };
 function schedStatus(r) { const key = D.schedStatus(r, TODAY_KST); return { key, label: ST_LABEL[key] }; }
 const isActive = (r) => D.isActive(r, TODAY_KST);
-// 개강 연도 — 1월 개강 기수(서울 CEO 104 2027.01.12)가 "2026년"으로 찍히지 않게 데이터 날짜에서 읽는다
-const openYear = (r) => new Date(D.schedDate(r.open, TODAY_KST)).getUTCFullYear();
+// 개강 연도 — 1월 개강 기수(서울 CEO 104 2027.01.12)가 "2026년"으로 찍히지 않게 데이터 날짜에서 읽는다.
+//   날짜가 없는 기수("3월 중")는 YEAR_LABEL 의 해로 읽는다 — 1970 이 나와 이천·천안아산 페이지가 "1970년 3월 중 개강, 매주 요일"로 올라가 있었다 (2026-12-09)
+const hasOpenDate = (r) => D.schedDate(r.open, TODAY_KST) != null;
+const openYear = (r) => (hasOpenDate(r) ? new Date(D.schedDate(r.open, TODAY_KST)).getUTCFullYear() : BASE_YEAR);
 // 일정표 날짜 칸 — YEAR_LABEL(2026 하반기)과 다른 해에 열리는 기수만 연도를 붙인다 ("2027.01.12")
 const BASE_YEAR = parseInt(YEAR_LABEL, 10);
-// 올해(YEAR_LABEL) 묶음에 드는 기수인가 — 일정 미정(tba)은 올해 쪽으로 센다 (openYear 는 날짜가 없으면 1970 을 돌려준다)
-const inBaseYear = (r) => D.schedDate(r.open, TODAY_KST) == null || openYear(r) === BASE_YEAR;
+// 올해(YEAR_LABEL) 묶음에 드는 기수인가 — 일정 미정(tba)은 올해 쪽으로 센다(openYear 가 BASE_YEAR 를 돌려준다)
+const inBaseYear = (r) => openYear(r) === BASE_YEAR;
 const openLabel = (r) => (inBaseYear(r) ? r.open : `${openYear(r)}.${r.open}`);
 // 사전 안내를 앞세울 때 — 올해 기수 가운데 이미 개강(종료 포함)한 쪽이 더 많을 때 (2026-10-22 사장님 "내년 과정 있으니 미리 문의하는 시스템… 사이트에 잘 반영해줘").
 //   맨 위 알림 띠·홈 첫 화면·상담 창·모바일 메뉴·푸터·빈 일정 칸이 '다음 기수 사전 안내'를 앞세운다. 내년 SCHEDULE 이 들어오면 저절로 꺼진다
@@ -66,7 +70,7 @@ const hasBatchim = (s) => { const t = String(s).trim(); const c = t.charCodeAt(t
 const josa = (s, withBatchim, without) => `${s}${hasBatchim(s) ? withBatchim : without}`;
 
 // ------------------------------------------------------------
-// 청소년 과정(카네기 청소년 리더십 과정) — 2026-11-17 본사 안내문 기준. 사실은 data.js SCHEDULE 의 youth 줄에서 읽는다
+// 청소년 과정(카네기 청소년 리더십 과정) — 2026-11-17 본사 안내문, 2026-12-09 새 모집 안내(포스터 2장) 기준. 사실은 data.js SCHEDULE 의 youth 줄에서 읽는다
 //   접수 중인 청소년 기수가 있으면 일정·시간·대상·정원·장소·수강료·식사·수료를 보여 주고, 없으면 '다음 방학 과정은 상담 시 안내'만 남긴다.
 //   ⚠ 청소년 과정의 다음 일정은 받은 적이 없다 — '다음 기수는 NEXT_TERM 예정' 문장(nextTermBox·청소년만 든 일정표 아래 안내)은 쓰지 않는다
 // ------------------------------------------------------------
@@ -82,10 +86,12 @@ const youthDatesLong = (x) => {
 };
 // 방학 이름 — 12~2월 개강이면 겨울방학, 7~8월이면 여름방학
 const youthSeason = (x) => { const m = Number(x.open.split(".")[0]); return m === 12 || m <= 2 ? "겨울방학" : m === 7 || m === 8 ? "여름방학" : "방학"; };
-// 1·2월 겨울방학은 그 학년도(앞 해)로 부른다 — 2027.01.18 과정은 "2026 겨울방학" (2026-12-02)
-const youthSeasonLabel = (x) => `${openYear(x) - (youthSeason(x) === "겨울방학" && Number(x.open.split(".")[0]) <= 2 ? 1 : 0)} ${youthSeason(x)}`;
+// 방학 이름 앞의 해는 개강하는 해 — 2027.01.18 과정은 "2027 겨울방학"이다(2026-12-09 본사 새 포스터 표기. 12-02 에는 학년도로 세어 "2026 겨울방학"이라 썼다)
+const youthSeasonLabel = (x) => `${openYear(x)} ${youthSeason(x)}`;
 // 문장 안에서는 "2일" 대신 "이틀"
 const daysWord = (x) => ({ "2일": "이틀", "3일": "사흘" }[x.weeks] || x.weeks);
+// "하루 8시간씩 2일 총 16시간" — 하루 몫이 딱 떨어지지 않으면 총 시간만
+const hoursText = (x) => { const n = parseInt(x.weeks, 10); return `${n > 1 && x.hours % n === 0 ? `하루 ${x.hours / n}시간씩 ` : ""}${x.weeks} 총 ${x.hours}시간`; };
 const feeMan = (v) => (v % 10000 === 0 ? `${(v / 10000).toLocaleString("ko-KR")}만 원` : fee(v));
 // 구조화 데이터(Course.hasCourseInstance) — 일정·수강료가 안내문으로 확정된 청소년 기수만 내보낸다
 const youthInstanceLd = (x) => ({
@@ -120,8 +126,9 @@ function youthAdmissionHtml({ alt = false, id = "admission", region = null } = {
       <div class="lu-open">
         <dl class="info-list">
           <div><dt>일 정</dt><dd>${openYear(x)}.${youthDates(x)} · ${x.weeks}</dd></div>
-          ${x.time ? `<div><dt>시 간</dt><dd>매일 ${x.time}${x.hours ? ` (${x.weeks} 총 ${x.hours}시간)` : ""}</dd></div>` : ""}
-          <div><dt>대 상</dt><dd>${COURSES.youth.target}${x.quota ? ` · 반 정원 ${x.quota}명, 정원이 차면 접수를 마감합니다` : ""}</dd></div>
+          ${x.time ? `<div><dt>시 간</dt><dd>매일 ${x.time}${x.hours ? ` (${hoursText(x)})` : ""}</dd></div>` : ""}
+          ${x.commute ? `<div><dt>방 식</dt><dd>강의장에 모여 듣는 통학형 과정 · 숙박은 없습니다</dd></div>` : ""}
+          <div><dt>대 상</dt><dd>${COURSES.youth.target}${x.quota ? ` · 정원 ${x.quota}명, 정원이 차면 접수를 마감합니다` : ""}</dd></div>
           <div><dt>장 소</dt><dd>${r.name} · ${r.venue}</dd></div>
           <div><dt>수강료</dt><dd>${x.fee != null ? feeMan(x.fee) : fee(x.fee)}${x.fee != null && x.sibling ? ` · 형제·자매가 함께 등록하면 ${x.sibling}% 할인(다른 할인과 중복되지 않습니다)` : ""}</dd></div>
           ${x.meal ? `<div><dt>식 사</dt><dd>${x.meal}</dd></div>` : ""}
@@ -135,7 +142,7 @@ function youthAdmissionHtml({ alt = false, id = "admission", region = null } = {
   return `<section class="section${alt ? " alt" : ""}" id="${id}">
   <div class="wrap narrow">
     <h2 class="sec-title">${youthSeasonLabel(rows[0])} 모집 안내</h2>
-    <p class="sec-sub">본사 안내(2026년 11월, 일정은 12월 조정 안내) 기준입니다. 일정과 수강료는 모집 상황에 따라 바뀔 수 있어, 접수 때 다시 확인해 드립니다.</p>
+    <p class="sec-sub">${youthSeason(rows[0]) === "겨울방학" ? `새 학년이 시작되기 전 겨울방학에 ${daysWord(rows[0])} 동안 여는 과정입니다. ` : ""}본사 모집 안내 기준이며, 일정과 수강료는 모집 상황에 따라 바뀔 수 있어 접수 때 다시 확인해 드립니다.</p>
     ${blocks}
   </div>
 </section>`;
@@ -523,7 +530,7 @@ function scheduleTable(rows, { linkRegion = true, label = "개강 일정표" } =
     <thead><tr><th>과정</th><th>상태</th><th>기수</th><th>개강</th><th>요일</th><th>기간</th><th>수강료</th></tr></thead>
     <tbody>${tr}</tbody>
   </table></div>
-  <p class="table-note sched-note"${hasPast ? "" : " hidden"}>${note}</p>${rows.some((r) => r.feeEst && r.fee != null) ? `\n  <p class="table-note">${FEE_EST_NOTE}</p>` : ""}`;
+  <p class="table-note sched-note"${hasPast ? "" : " hidden"}>${note}</p>${rows.some((r) => r.feeEst && r.fee != null) ? `\n  <p class="table-note">${FEE_EST_TABLE_NOTE}</p>` : ""}`;
 }
 
 // ------------------------------------------------------------
@@ -603,7 +610,7 @@ function consultSection(preset = {}) {
       <ul class="consult-points">
         ${youthPreset
           // 청소년 페이지의 상담 창 — 성인 과정용 안내(개강 일주일 전 마감·서류심사)는 안내문에 없는 말이라 쓰지 않는다 (2026-11-17 검토)
-          ? `<li>${youthQuota ? `청소년 과정은 반 정원 ${youthQuota}명이 차면 접수를 마감합니다` : "청소년 과정은 방학에 맞춰 열리며, 일정이 나오면 먼저 연락드립니다"}</li>
+          ? `<li>${youthQuota ? `청소년 과정은 정원 ${youthQuota}명이 차면 접수를 마감합니다` : "청소년 과정은 방학에 맞춰 열리며, 일정이 나오면 먼저 연락드립니다"}</li>
         <li>자녀 학년과 희망 지역을 적어 주시면 맞는 일정을 안내드립니다</li>
         <li>학교 · 기업 단위 단체 캠프 문의도 환영합니다</li>`
           : `<li>접수는 교육 시작일 일주일 전까지 — 조기 마감될 수 있습니다</li>
@@ -868,7 +875,8 @@ ${consultSection()}`;
     title: `데일카네기 공개과정 | ${YEAR_LABEL} 전국 개강 일정 안내`,
     desc: PREP
       ? `데일카네기 최고경영자 코스·데일카네기 코스(DCC)·리더십 과정, ${NEXT_TERM} 과정 사전 안내 신청, ${YEAR_LABEL} ${ANY_OPEN ? "남은 개강 일정" : "개강 일정"}, 서울 부산 대구 대전 광주 등 전국 20여 개 지역.`
-      : `데일카네기 최고경영자 코스·데일카네기 코스(DCC)·리더십·세일즈·프레젠테이션 과정의 ${YEAR_LABEL} 전국 개강 일정. 서울 부산 대구 대전 광주 등 전국 20여 개 지역 개설.`,
+      // '○○ 과정의 개강 일정'에는 일정(SCHEDULE)에 있는 과정만 적는다 — 2027 상반기에는 리더십·세일즈·프레젠테이션 기수가 없다 (2026-12-09 검토)
+      : `데일카네기 ${COURSE_ORDER.filter((k) => SCHEDULE.some((x) => x.course === k)).map((k) => ({ ceo: "최고경영자 코스", dcc: "데일카네기 코스(DCC)", youth: "청소년 과정" })[k] || COURSES[k].name).join("·") || "공개과정"}의 ${YEAR_LABEL} 전국 개강 일정. 서울 부산 대구 대전 광주 등 20여 개 지역 개설.`, // 85자 안 — 넘으면 fitDesc 가 지역 문장을 뗀다
     hero,
     body,
     jsonld: {
@@ -1081,10 +1089,18 @@ function admissionHtml() {
 </section>`;
 }
 
-const FAQ_DUR = { ceo: "12주(지역에 따라 13주, 전주 16주)", dcc: "8~9주" };
-function faqAnswer(item, key) {
+// 기간은 일정에서 읽는다 — 최고경영자 코스는 12주가 아닌 지역만 괄호에 적는다. 옛 '지역에 따라 13주'·DCC '8~9주'는 지난 일정 기준이었다
+//   (2026-12-09 본사 목록: 전북만 16주, DCC 는 8주 — 검토 지적)
+const CEO_ODD_WEEKS = [...new Map(SCHEDULE.filter((x) => x.course === "ceo" && /^\d+주$/.test(x.weeks || "") && x.weeks !== "12주").map((x) => [x.region, x.weeks])).entries()];
+const DCC_WEEKS = [...new Set(SCHEDULE.filter((x) => x.course === "dcc" && /^\d+주$/.test(x.weeks || "")).map((x) => parseInt(x.weeks, 10)))].sort((p, q) => p - q);
+const regionPlain = (g) => REGIONS[g].name.replace(/\((.+)\)$/, " $1"); // "전북(전주)" → "전북 전주"
+const FAQ_DUR = {
+  ceo: CEO_ODD_WEEKS.length ? `12주(${CEO_ODD_WEEKS.map(([g, w]) => `${josa(regionPlain(g), "은", "는")} ${w}`).join(", ")})` : "12주",
+  dcc: !DCC_WEEKS.length ? "8주" : DCC_WEEKS.length === 1 ? `${DCC_WEEKS[0]}주` : `${DCC_WEEKS[0]}~${DCC_WEEKS[DCC_WEEKS.length - 1]}주`,
+};
+function faqAnswer(item, key, dur) {
   return item.a
-    .replace(/\{DUR\}/g, FAQ_DUR[key] || "8~12주")
+    .replace(/\{DUR\}/g, dur || FAQ_DUR[key] || "8~12주")
     .replace(/\{ALUMNI_LINK\}/g, key === "ceo" ? '<a href="#alumni">지역별 동문 활동</a>' : '<a href="ceo.html#alumni">지역별 동문 활동</a>');
 }
 function faqHtml(key) {
@@ -1112,7 +1128,7 @@ function faqJsonld(key) {
 }
 
 // 지역 페이지 — 다섯 가지 변화 + 행동 훈련 3단계
-function regionChangesHtml(r) {
+function regionChangesHtml(r, weeks = "12주") {
   return `<section class="section">
   <div class="wrap two-col">
     <div>
@@ -1122,24 +1138,24 @@ function regionChangesHtml(r) {
     </div>
     <div>
       <h2 class="sec-title-sm">듣고 끝나는 교육이 아니라, 행동이 바뀌는 훈련입니다</h2>
-      <p style="margin-bottom:14px">이 과정은 참여하고, 실천하고, 피드백을 받는 12주를 통해 리더십을 아는 것에서 하는 것으로 옮겨 놓습니다.</p>
+      <p style="margin-bottom:14px">이 과정은 참여하고, 실천하고, 피드백을 받는 ${weeks}를 통해 리더십을 아는 것에서 하는 것으로 옮겨 놓습니다.</p>
       <div class="cycle-grid three action-three">
         ${CC.ACTION_THREE.map(([t, d], i) => `<div><span>0${i + 1}</span><strong>${t}</strong><p>${d}</p></div>`).join("")}
       </div>
-      <p class="sec-sub" style="margin-top:16px;margin-bottom:0"><strong>"좀 한가해지면 그때 하지."</strong> 대표에게 그런 때는 잘 오지 않습니다. 바쁘니까 배워야 하고, 책임이 무거우니까 지금 자라야 합니다. 이번 12주가 다음 10년의 리더십을 바꾸는 갈림길이 될 수 있습니다.</p>
+      <p class="sec-sub" style="margin-top:16px;margin-bottom:0"><strong>"좀 한가해지면 그때 하지."</strong> 대표에게 그런 때는 잘 오지 않습니다. 바쁘니까 배워야 하고, 책임이 무거우니까 지금 자라야 합니다. 이번 ${weeks}가 다음 10년의 리더십을 바꾸는 갈림길이 될 수 있습니다.</p>
     </div>
   </div>
 </section>`;
 }
 
 // 지역 페이지 — 핵심 FAQ 3개
-function regionFaqHtml(r) {
+function regionFaqHtml(r, weeks = "12주") {
   const picks = CC.FAQ.flatMap((g) => g.items).filter((it) => CC.FAQ_REGION_PICK.includes(it.q));
   return `<section class="section">
   <div class="wrap narrow">
     <h2 class="sec-title-sm">${r.name} 최고경영자 코스, 이런 점이 궁금하셨죠</h2>
     <div class="faq-list">
-      ${picks.map((it) => `<details class="faq-item"><summary>${it.q}</summary><div class="faq-a">${faqAnswer(it, "region")}</div></details>`).join("\n")}
+      ${picks.map((it) => `<details class="faq-item"><summary>${it.q}</summary><div class="faq-a">${faqAnswer(it, "region", weeks)}</div></details>`).join("\n")}
     </div>
     <p class="sec-sub" style="margin-top:16px;margin-bottom:0">더 많은 질문과 답변은 <a href="ceo.html#faq">최고경영자 코스 자주 묻는 질문</a>에서 확인하세요.</p>
   </div>
@@ -1451,7 +1467,7 @@ ${consultSection({ course: key })}`;
   return page({
     file: `${c.slug}.html`,
     // 청소년 과정은 이름이 길어 tag 를 붙이면 40자를 넘는다(42자) — 대상·기간으로 짧게 (2026-11-17 검토)
-    title: key === "youth" ? `${c.name} | 초6~고1 방학 2일 16시간` : `${c.name} | ${c.tag}`,
+    title: key === "youth" ? `${c.name} | ${youthOpenRows().length ? `${youthSeasonLabel(youthOpenRows()[0])} 초6~고1` : "초6~고1 방학"} 2일 16시간` : `${c.name} | ${c.tag}`,
     // 청소년 과정 설명문은 따로 쓴다 — 검색어를 앞에, 사실을 명사로 끊어서(2026-10-02 규칙). 캠프 페이지(youth-camp.html) 설명문과 겹치지 않게 커리큘럼 쪽 사실을 적는다
     desc: key === "youth"
       ? (youthOpenRows().length
@@ -1490,7 +1506,7 @@ function regionOffersHtml(slug, allRows) {
     return `<section class="section" id="offers">
   <div class="wrap narrow">
     <h2 class="sec-title">${r.name} ${allRows.every(inBaseYear) ? YEAR_LABEL + " " : ""}모집 중인 과정</h2>
-    <p class="sec-sub">현재 ${r.name} 지역에서 접수 중인 기수가 없습니다. ${pastText}${past.length ? (past.some((x) => !inBaseYear(x)) ? "다음 기수 일정은 모집 상황에 따라 정해지며, 개설 소식은" : `다음 기수는 ${NEXT_TERM}에 예정되어 있으며, 개설 소식은`) : "다음 기수 개설 소식은"} 하단 상담 신청을 남겨 주시면 가장 먼저 안내드립니다.
+    <p class="sec-sub">현재 ${r.name} 지역에서 접수 중인 기수가 없습니다. ${pastText}${past.length ? (past.some((x) => !inBaseYear(x) || x.course === "youth") ? "다음 기수 일정은 모집 상황에 따라 정해지며, 개설 소식은" : `다음 기수는 ${NEXT_TERM}에 예정되어 있으며, 개설 소식은`) : "다음 기수 개설 소식은"} 하단 상담 신청을 남겨 주시면 가장 먼저 안내드립니다.
     아래 과정별 안내에서 ${r.name} 과정 소개와 전국 개강 일정을 확인하실 수 있습니다.</p>
   </div>
 </section>`;
@@ -1520,11 +1536,13 @@ function regionOffersHtml(slug, allRows) {
     </a>`;
   }).join("\n");
   const kinds = [...new Set(sorted.map((x) => x.course))].length;
+  // 청소년 과정이 섞인 지역(서울)도 접속 시점 문장에 '다음 기수 NEXT_TERM'을 쓰지 않는다 — 다음 방학 일정은 받은 적이 없다 (2026-12-09 검토)
+  const nextTbd = allRows.some((x) => !inBaseYear(x) || x.course === "youth");
   // 다른 해에 열리는 기수(2027.01.12 서울 CEO 104기)가 섞이면 '2026 하반기'를 붙이지 않는다 (11-10 점검 A1-1)
   return `<section class="section" id="offers">
   <div class="wrap">
     <h2 class="sec-title">${r.name} ${rows.every(inBaseYear) ? YEAR_LABEL + " " : ""}모집 중인 과정</h2>
-    <p class="sec-sub" data-live-offers="${r.name}"${allRows.some((x) => !inBaseYear(x)) ? ' data-next-tbd="1"' : ""}>${kinds > 1 ? `${r.name}에서는 ${kinds}개 과정 ${sorted.length}개 기수가 접수 중입니다. 카드를 누르면 과정별 안내로 이동합니다.` : `${r.name}에서 현재 접수 중인 기수입니다. 접수는 교육 시작 일주일 전까지이며 조기 마감될 수 있습니다.`}</p>
+    <p class="sec-sub" data-live-offers="${r.name}"${nextTbd ? ' data-next-tbd="1"' : ""}>${kinds > 1 ? `${r.name}에서는 ${kinds}개 과정 ${sorted.length}개 기수가 접수 중입니다. 카드를 누르면 과정별 안내로 이동합니다.` : `${r.name}에서 현재 접수 중인 기수입니다. 접수는 교육 시작 일주일 전까지이며 조기 마감될 수 있습니다.`}</p>
     <div class="offer-grid">${cards}</div>
   </div>
 </section>`;
@@ -1545,7 +1563,7 @@ function dccIntroHtml(slug) {
     <ul class="check-list" style="margin-top:14px">
       <li>대상: 성과 향상과 리더십 역량 증진을 원하는 모든 성인</li>
       <li>구성: 주 1회(3.5시간) × 8주 — 매주 도전 과제를 수행하며 변화를 체감하는 실습형 과정</li>
-      <li>${r.name} 개설: 현재 공개과정 일정은 아래 지역에서 운영 중이며, 기업·단체 단위 ${r.name} 맞춤 개설(${b.label} 관할)은 하단 상담 신청이나 전화 상담으로 문의하실 수 있습니다</li>
+      <li>${r.name} 개설: ${dccRows.length ? "현재 공개과정 일정은 아래 지역에서 운영 중이며" : "지금 접수 중인 데일카네기 코스 공개과정 기수는 없으며"}, 기업·단체 단위 ${r.name} 맞춤 개설(${b.label} 관할)은 하단 상담 신청이나 전화 상담으로 문의하실 수 있습니다</li>
     </ul>
     ${dccRows.length ? `<h3 class="sec-title-sm" style="margin-top:26px">현재 접수 중인 데일카네기 코스 일정</h3>${scheduleTable(dccRows, { label: "데일카네기 코스 개강 일정표" })}` : ""}
     <p class="sec-sub" style="margin-top:14px"><a href="${comboFile(slug, "dcc")}">${r.name} 데일카네기 코스 안내 →</a> · <a href="dcc.html">DCC 과정 상세(커리큘럼·기대 효과) →</a></p>
@@ -1564,6 +1582,8 @@ function buildRegion(slug) {
   const ceoRows = rows.filter((s) => s.course === "ceo" && !s.variant);
   const mainCeo = ceoRows.find(isActive) || ceoRows.slice().sort((a, b) => (schedDate(b.open) ?? -Infinity) - (schedDate(a.open) ?? -Infinity))[0];
   const mainCeoPast = !!mainCeo && !isActive(mainCeo);
+  // 이 지역 최고경영자 코스의 기간 — 전북은 16주다(2026-12-09 본사 목록). 기수가 없는 지역은 기본 12주
+  const ceoWeeks = (mainCeo && /^\d+주$/.test(mainCeo.weeks || "") && mainCeo.weeks) || "12주";
   // 대표 기수가 YEAR_LABEL(2026 하반기) 묶음 밖의 기수인가 — 지금은 서울 104기(2027.01.12)뿐이고 그 기수가 NEXT_TERM 기수다.
   //   그런 기수는 제목에 그 기수의 학기 이름을 쓰고, 개강 뒤 안내에서 '다음 기수는 NEXT_TERM 에 예정'이라고 하지 않는다 —
   //   묶음 밖 기수의 그다음 일정은 아직 모른다(일정을 지어 쓰지 않는다). 사전 안내(next-term) 링크 대신 상담 신청으로 잇는다
@@ -1612,7 +1632,7 @@ function buildRegion(slug) {
     <dl class="info-list">
       <div><dt>지원 대상</dt><dd>국내외 공·사기업 CEO / 기업 및 기관의 임원, 정부 및 주요기관의 공무원·기관장·단체장, 전문직 및 사회 각 분야의 오피니언 리더</dd></div>
       <div><dt>교육 장소</dt><dd>${r.venue}</dd></div>
-      <div><dt>교육 일정</dt><dd>${openYear(mainCeo)}년 ${mainCeo.open} 개강 · 매주 ${mainCeo.day}요일${mainCeo.time ? " " + mainCeo.time : ""} (${mainCeo.weeks} 과정)</dd></div>
+      <div><dt>교육 일정</dt><dd>${openYear(mainCeo)}년 ${mainCeo.open} 개강${hasOpenDate(mainCeo) ? "" : " 예정"}${mainCeo.day ? ` · 매주 ${mainCeo.day}요일` : " · 요일은 상담 시 안내"}${mainCeo.time ? " " + mainCeo.time : ""} (${mainCeo.weeks} 과정)</dd></div>
       <div><dt>교 육 비</dt><dd>${fee(mainCeo.fee)}${mainCeo.fee != null ? " (1인)" : ""}${mainCeo.fee != null && mainCeo.feeEst ? `<br><span class="dd-note">${FEE_EST_NOTE}</span>` : ""}${mainCeo.includes ? `<br><span class="dd-note">포함: ${mainCeo.includes}</span>` : ""}</dd></div>
       <div><dt>접수 기간</dt><dd>교육 시작일 일주일 전까지 &nbsp;※ 조기 마감될 수 있습니다</dd></div>
       <div><dt>모집 절차</dt><dd>수강신청 → 서류심사 → 결과 개별안내 → 수강료 납부 → 등록완료 (약 1주일 소요)</dd></div>
@@ -1648,7 +1668,7 @@ ${rows.length > 1 ? `<section class="section">
   <div class="wrap narrow">
     <h2 class="sec-title">${r.name} CEO 모임 · 경영자 네트워킹을 찾고 계신가요</h2>
     <p>대표의 고민은 회사 안에서 나누기 어렵습니다. 그래서 ${r.name}의 많은 경영자들이 최고경영자 코스를 교육이자 동시에 검증된 경영자 모임으로 선택합니다.
-    매주 저녁, 같은 지역에서 사업을 이끄는 CEO·임원·전문직 동기들과 12주를 함께 통과하며 쌓인 신뢰는 명함 교환식 모임과는 밀도가 다릅니다.</p>
+    매주 저녁, 같은 지역에서 사업을 이끄는 CEO·임원·전문직 동기들과 ${ceoWeeks}를 함께 통과하며 쌓인 신뢰는 명함 교환식 모임과는 밀도가 다릅니다.</p>
     <ul class="check-list" style="margin-top:14px">
       <li>${r.name} 지역 기수 동기 모임 — 수료 후에도 계속되는 정기 교류</li>
       <li>한국카네기클럽 정회원 — 전국 30,000명 경영자 동문 네트워크</li>
@@ -1663,12 +1683,12 @@ ${hasDcc ? "" : dccIntroHtml(slug)}
 
 ${why5Html()}
 
-${regionChangesHtml(r)}
+${regionChangesHtml(r, ceoWeeks)}
 
 <section class="section alt">
   <div class="wrap two-col">
     <div>
-      <h2 class="sec-title-sm">12주, 이렇게 진행됩니다</h2>
+      <h2 class="sec-title-sm">${ceoWeeks}, 이렇게 진행됩니다</h2>
       <ul class="check-list">
         <li>계층별·업종별 전문가들과 유대 관계를 형성하고 혁신적인 목표를 설정합니다.</li>
         <li>인간관계를 증진시키는 검증된 프로세스를 학습합니다.</li>
@@ -1691,7 +1711,7 @@ ${regionChangesHtml(r)}
 
 ${slug === "gwangju-hanam" ? hanamRecoHtml() : ""}
 
-${regionFaqHtml(r)}
+${regionFaqHtml(r, ceoWeeks)}
 
 ${consultSection({ region: slug })}`;
 
@@ -1700,7 +1720,7 @@ ${consultSection({ region: slug })}`;
     file: `${slug}.html`,
     // 개설 기수가 없는 지역(천안·아산·세종·청주·전북·포항·목포·여수)은 모집 안내로 쓰지 않는다 (11-10 점검 A2-7)
     title: !mainCeo ? `${r.name} 데일카네기 최고경영자 코스 | 과정 안내·개설 문의` : `${r.name} 데일카네기 최고경영자 코스${titleGi} | ${mainCeoTerm} ${mainCeoPast ? "과정 안내" : "모집 안내"}`,
-    desc: !mainCeo ? `${r.name} 데일카네기 최고경영자 코스 안내. 현재 접수 중인 기수 없음, 개설 문의는 온라인 상담 신청. ${r.venue}` : `${r.name} 데일카네기 최고경영자 코스${titleGi} ${mainCeoPast ? "안내" : "모집"}. ${mainCeo ? `${openYear(mainCeo)}년 ${mainCeo.open} 개강${mainCeoPast ? `(${mainCeoDone ? "교육 종료" : "진행 중"}, ${nextCeoDesc})` : ""}, 매주 ${mainCeo.day}요일 ${mainCeo.weeks} 과정, 교육비 ${feeOf(mainCeo)}.` : ""} ${r.venue} · 온라인 상담 신청 접수 중`,
+    desc: !mainCeo ? `${r.name} 데일카네기 최고경영자 코스 안내. 현재 접수 중인 기수 없음, 개설 문의는 온라인 상담 신청. ${r.venue}` : `${r.name} 데일카네기 최고경영자 코스${titleGi} ${mainCeoPast ? "안내" : "모집"}. ${mainCeo ? `${openYear(mainCeo)}년 ${mainCeo.open} 개강${hasOpenDate(mainCeo) ? "" : " 예정"}${mainCeoPast ? `(${mainCeoDone ? "교육 종료" : "진행 중"}, ${nextCeoDesc})` : ""},${mainCeo.day ? ` 매주 ${mainCeo.day}요일` : ""} ${mainCeo.weeks} 과정, 교육비 ${feeOf(mainCeo)}.` : ""} ${r.venue} · 온라인 상담 신청 접수 중`,
     hero,
     body,
     jsonld: mainCeo
@@ -2762,32 +2782,38 @@ const faqListHtml = (items) => `<div class="faq-list">
 function buildNextTerm() {
   // 이 페이지의 지난 기수 칸은 "YEAR_LABEL 이미 개강한 과정"이고 "같은 지역의 다음 기수는 NEXT_TERM 에 예정"이라고 말한다 —
   //   YEAR_LABEL 묶음 밖 기수(서울 CEO 104기 2027.01.12)는 개강한 뒤에도 이 칸에 싣지 않는다 (2026-11-17)
-  const past = SCHEDULE.filter((r) => !isActive(r) && inBaseYear(r));
+  //   청소년 과정도 넣지 않는다 — 이 칸은 '같은 지역의 다음 기수는 NEXT_TERM'이라고 말하는데 다음 방학 일정은 받은 적이 없다 (2026-12-09 검토)
+  const past = SCHEDULE.filter((r) => !isActive(r) && inBaseYear(r) && r.course !== "youth");
   const open = SCHEDULE.filter(isActive);
   const ceoAll = SCHEDULE.filter((r) => r.course === "ceo" && inBaseYear(r)); // 올해 기수만 센다 (11-10 점검 A1-1)
   const ceoPast = ceoAll.filter((r) => !isActive(r));
+  // 새 학기 일정이 막 들어와 개강한 기수가 하나도 없을 때(2026-12 — 2027 상반기)는 '대부분 개강'·'이미 개강한 과정' 문장이 틀린 말이 된다.
+  //   그때는 '지금 기수는 접수 중, 시기가 안 맞으면 NEXT_TERM 을 미리 신청'으로 말하고 개강한 과정 칸은 내지 않는다 (2026-12-09)
+  const none = !past.length;
   const hero = `<section class="hero hero-sm">
   <div class="wrap hero-inner">
-    <p class="hero-kicker">${YEAR_LABEL} 개강 완료 과정 · 다음 기수 안내</p>
+    <p class="hero-kicker">${none ? `${YEAR_LABEL} 접수 중 · 그다음 기수 안내` : `${YEAR_LABEL} 개강 완료 과정 · 다음 기수 안내`}</p>
     <h1>${NEXT_TERM} <br>데일카네기 과정 사전 안내</h1>
-    <p class="hero-sub">올해 개강이 지난 과정은 ${NEXT_TERM}에 다음 기수가 예정되어 있습니다. 지금 문의를 남겨 주시면 일정이 정해지는 대로 가장 먼저 안내드립니다.</p>
+    <p class="hero-sub">${none
+    ? `${YEAR_LABEL} 기수는 지금 접수하고 있습니다. 시기나 요일이 맞지 않으면 ${NEXT_TERM} 기수를 미리 신청해 두실 수 있습니다. 일정이 정해지는 대로 먼저 안내드립니다.`
+    : `올해 개강이 지난 과정은 ${NEXT_TERM}에 다음 기수가 예정되어 있습니다. 지금 문의를 남겨 주시면 일정이 정해지는 대로 가장 먼저 안내드립니다.`}</p>
     <div class="hero-actions"><a class="btn btn-gold" href="#consult">사전 안내 신청하기</a></div>
   </div>
 </section>`;
 
   const faq = [
     [`${NEXT_TERM}에는 언제 개강하나요?`, `개강일은 지역마다 다르고, 모집 인원과 신청 상황에 따라 정해지거나 바뀌는 경우가 많습니다. 그래서 정확한 일정은 상담 때 개별로 안내드리고 있습니다. 사전 안내를 신청해 두시면 원하시는 지역 일정이 정해지는 대로 먼저 연락드립니다.`],
-    [`지금 진행 중인 기수에 들어갈 수는 없나요?`, `이미 개강한 기수는 신규 접수가 마감되었습니다. 최고경영자 코스는 12주 동안 같은 동기들과 함께 과정을 밟아 가는 교육이라 첫 주부터 시작하는 것이 원칙입니다. 올해 안에 시작하고 싶으시면 아직 접수 중인 다른 지역 기수가 있는지 상담 때 함께 확인해 드립니다.`],
+    [`지금 진행 중인 기수에 들어갈 수는 없나요?`, `이미 개강한 기수는 신규 접수가 마감되었습니다. 최고경영자 코스는 12주 동안 같은 동기들과 함께 과정을 밟아 가는 교육이라 첫 주부터 시작하는 것이 원칙입니다. 빨리 시작하고 싶으시면 접수 중인 다른 지역 기수가 있는지 상담 때 함께 확인해 드립니다.`],
     [`사전 안내 신청에 비용이나 의무가 있나요?`, `없습니다. 일정·장소·교육비 안내를 받아 보시고, 그때 수강 여부를 정하시면 됩니다.`],
-    [`교육비는 내년에도 같은가요?`, `교육비는 지역과 기수별 모집 요강에 따라 정해지므로 상담 때 안내드립니다. 올해 지역별 교육비는 <a href="ceo.html">최고경영자 코스</a> 개강 일정표에서 참고하실 수 있습니다.`],
+    [`다음 기수도 교육비가 같은가요?`, `교육비는 지역과 기수별 모집 요강에 따라 정해지므로 상담 때 안내드립니다. ${YEAR_LABEL} 지역별 교육비는 <a href="ceo.html">최고경영자 코스</a> 개강 일정표에서 참고하실 수 있습니다.`],
     [`회사에서 여러 명이 함께 듣거나 사내에 개설할 수 있나요?`, `가능합니다. 공개과정 기수를 기다리지 않고 회사·단체 일정에 맞춰 여는 맞춤 교육도 운영합니다. <a href="corporate.html">기업 맞춤 교육 안내</a>를 참고해 주세요.`],
   ];
 
   const body = `
 <section class="section">
   <div class="wrap narrow">
-    <p class="lead">${YEAR_LABEL} 데일카네기 공개과정은 ${new Date(Math.min(...SCHEDULE.map((r) => schedDate(r.open)).filter((t) => t != null))).getUTCMonth() + 1}월부터 전국에서 차례로 개강합니다. ${ceoPast.length ? `특히 최고경영자 코스는 ${ceoAll.length}개 기수 중 <b>${ceoPast.length}개 기수</b>가 이미 시작되어, 해당 지역은 신규 접수가 마감되었습니다.` : `최고경영자 코스 ${ceoAll.length}개 기수는 아직 개강 전이라 지금 접수할 수 있습니다.`}
-    개강이 지난 과정은 <b>${NEXT_TERM}</b>에 다음 기수가 예정되어 있습니다.</p>
+    <p class="lead">${YEAR_LABEL} 데일카네기 공개과정은 ${new Date(Math.min(...SCHEDULE.map((r) => schedDate(r.open)).filter((t) => t != null))).getUTCMonth() + 1}월부터 전국에서 차례로 개강합니다. ${ceoPast.length ? `특히 최고경영자 코스는 ${ceoAll.length}개 기수 중 <b>${ceoPast.length}개 기수</b>가 이미 시작되어 신규 접수가 마감되었습니다.` : `최고경영자 코스 ${ceoAll.length}개 기수는 아직 개강 전이라 지금 접수할 수 있습니다.`}
+    ${none ? "그다음 기수는" : "개강이 지난 과정은"} <b>${NEXT_TERM}</b>에 ${none ? "" : "다음 기수가 "}예정되어 있습니다.</p>
     <p class="past-notice"><strong>일정은 모집 상황에 따라 달라질 수 있습니다.</strong> 카네기 과정은 지역별 모집 인원과 신청 현황에 따라 개강일·요일·장소가 정해지거나 바뀌는 경우가 많습니다. 정확한 일정은 상담 때 개별로 안내드립니다.</p>
     <div class="fact-row">
       <div><span>다음 기수</span><strong>${NEXT_TERM} 지역별 개강 예정</strong></div>
@@ -2810,21 +2836,21 @@ function buildNextTerm() {
 
 ${open.length ? `<section class="section">
   <div class="wrap">
-    <h2 class="sec-title">아직 접수 중인 과정</h2>
-    <p class="sec-sub">개강이 지난 지역의 다음 기수까지 기다리기 어려우시면 아래 기수를 먼저 확인해 보세요. 접수는 교육 시작 일주일 전까지이며, 모집 상황에 따라 조기 마감되거나 일정이 바뀔 수 있습니다.</p>
+    <h2 class="sec-title">${none ? "지금" : "아직"} 접수 중인 과정</h2>
+    <p class="sec-sub">${none ? "" : "개강이 지난 지역의 "}다음 기수까지 기다리기 어려우시면 아래 기수를 먼저 확인해 보세요. 접수는 교육 시작 일주일 전까지이며, 모집 상황에 따라 조기 마감되거나 일정이 바뀔 수 있습니다.</p>
     ${scheduleTable(open, { label: "접수 중인 과정" })}
   </div>
 </section>` : ""}
 
-<section class="section${open.length ? " alt" : ""}">
+${none ? "" : `<section class="section${open.length ? " alt" : ""}">
   <div class="wrap">
     <h2 class="sec-title">${YEAR_LABEL} 이미 개강한 과정</h2>
     <p class="sec-sub">아래 기수는 이미 개강했거나 수료를 마쳐 신규 접수가 마감되었습니다. 같은 지역의 다음 기수는 ${NEXT_TERM}에 예정되어 있습니다. 과정명을 누르면 지역 안내로 이동합니다.</p>
     ${scheduleTable(past, { label: `${YEAR_LABEL} 개강 완료 과정` })}
   </div>
-</section>
+</section>`}
 
-<section class="section">
+<section class="section${none ? " alt" : ""}">
   <div class="wrap narrow">
     <h2 class="sec-title">기다리시는 동안 살펴보세요</h2>
     <div class="chip-grid">
@@ -2838,7 +2864,7 @@ ${open.length ? `<section class="section">
   </div>
 </section>
 
-<section class="section alt" id="faq">
+<section class="section${none ? "" : " alt"}" id="faq">
   <div class="wrap narrow">
     <h2 class="sec-title">자주 묻는 질문</h2>
     ${faqListHtml(faq)}
@@ -2849,8 +2875,8 @@ ${consultSection({ course: "next-term" })}`;
 
   return page({
     file: "next-term.html",
-    title: `${NEXT_TERM} 데일카네기 최고경영자 과정 사전 안내 | 개강 지난 과정 다음 기수`,
-    desc: `${YEAR_LABEL} 데일카네기 최고경영자 코스는 대부분 지역에서 개강했습니다. 다음 기수는 ${NEXT_TERM} 예정 — 지금 문의하시면 일정이 정해지는 대로 먼저 안내드립니다.`,
+    title: `${NEXT_TERM} 데일카네기 최고경영자 과정 사전 안내 | 다음 기수`,
+    desc: `데일카네기 최고경영자 과정 ${NEXT_TERM} 기수 사전 안내 신청, 지역별 일정·교육비 상담, ${YEAR_LABEL} ${open.length && past.length ? "접수 중인 기수와 개강한 기수" : open.length ? "접수 중인 기수" : "개강한 기수"}.`,
     hero,
     body,
     crumbs: [{ label: "홈", href: "index.html" }, { label: "개강 일정", href: "index.html#schedule" }, { label: `${NEXT_TERM} 사전 안내` }],
@@ -2861,7 +2887,7 @@ ${consultSection({ course: "next-term" })}`;
 // ------------------------------------------------------------
 // 청소년 리더십·소통 캠프 youth-camp.html (2026-10-15 사장님 — 청소년 과정·리더십·소통 캠프 문의가 많다)
 //   카네기 청소년 리더십 과정(방학 2일 집중)을 부모님 눈높이로 안내하는 페이지 — 학교 장면 표·공동체역량 칸은 이 페이지에만 있다.
-//   2026-11-17 본사 안내문(2026 겨울방학: 서울 12.28~12.29, 초6~고1, 2일 총 16시간, 77만 원)에 맞춰 다시 씀. 3일 흐름·'초·중·고'는 옛 자료.
+//   2026-11-17 본사 안내문(초6~고1, 2일 총 16시간, 77만 원)에 맞춰 다시 쓰고, 2026-12-09 새 모집 안내(2027 겨울방학 서울 01.18~01.19, 통학형)를 반영. 3일 흐름·'초·중·고'는 옛 자료.
 //   ⚠ 공개 과정의 날짜·장소·수강료는 data.js SCHEDULE 의 youth 줄(안내문 값)만 쓴다. 단체 캠프와 다른 지역 일정은 지어내지 말고 "상담 시 안내"로 쓸 것
 //   ⚠ 안내문 문장을 그대로 옮기지 않는다(모듈 이름·학교 장면 낱말만 같다) — 본사·지사가 다른 채널에 그대로 쓰는 자료다
 // ------------------------------------------------------------
@@ -2889,11 +2915,13 @@ function youthCampFaq() {
   return [
     ["내성적이고 발표를 무서워하는 아이도 괜찮을까요?", "오히려 그런 친구들을 위한 과정입니다. 처음에는 자기소개처럼 짧고 쉬운 발표부터 시작하고, 발표가 끝날 때마다 잘한 점을 먼저 찾아 칭찬하는 방식으로 진행합니다. 작은 성공을 여러 번 겪으면서 ‘말해도 괜찮구나’를 몸으로 익히게 됩니다."],
     ["몇 학년이 함께 수업을 듣나요?", open.some((x) => x.quota)
-      ? `초등 6학년부터 고등 1학년까지가 대상이고, ${open.filter((x) => x.quota).map((x) => `${youthSeasonLabel(x)} 과정의 반 정원은 ${x.quota}명`).join(", ")}입니다. 반 편성은 신청 인원에 따라 정해지므로 상담 때 자녀 학년을 알려 주시면 함께 안내드립니다.`
+      ? `초등 6학년부터 고등 1학년까지가 대상이고, ${open.filter((x) => x.quota).map((x) => `${youthSeasonLabel(x)} 과정의 정원은 ${x.quota}명`).join(", ")}입니다. 반 편성은 신청 인원에 따라 정해지므로 상담 때 자녀 학년을 알려 주시면 함께 안내드립니다.`
       : "초등 6학년부터 고등 1학년까지가 대상입니다. 반 편성은 신청 인원에 따라 정해지므로 상담 때 자녀 학년을 알려 주시면 함께 안내드립니다."],
     ["일정·장소·수강료는 어떻게 되나요?", open.length
-      ? `${open.map((x) => `${youthSeasonLabel(x)} 과정은 ${youthDatesLong(x)} ${daysWord(x)}${x.time ? `, 매일 ${x.time}에` : ""} ${REGIONS[x.region].name} ${REGIONS[x.region].venue.replace(/\s*\(.*$/, "")}에서 열립니다.${x.fee != null ? ` 수강료는 ${feeMan(x.fee)}입니다.` : ""}${x.meal ? ` 점심은 ${daysWord(x)} 모두 제공됩니다.` : ""}${x.quota ? ` 반 정원 ${x.quota}명이 차면 접수를 마감합니다.` : ""}`).join(" ")} 그 밖의 지역과 단체 캠프는 신청 인원에 따라 일정과 장소가 정해져 상담 때 안내드립니다.`
+      ? `${open.map((x) => `${youthSeasonLabel(x)} 과정은 ${youthDatesLong(x)} ${daysWord(x)}${x.time ? `, 매일 ${x.time}에` : ""} ${REGIONS[x.region].name} ${REGIONS[x.region].venue.replace(/\s*\(.*$/, "")}에서 열립니다.${x.fee != null ? ` 수강료는 ${feeMan(x.fee)}입니다.` : ""}${x.meal ? ` 점심은 ${daysWord(x)} 모두 제공됩니다.` : ""}${x.quota ? ` 정원 ${x.quota}명이 차면 접수를 마감합니다.` : ""}`).join(" ")} 그 밖의 지역과 단체 캠프는 신청 인원에 따라 일정과 장소가 정해져 상담 때 안내드립니다.`
       : "방학 공개 과정의 일정과 장소, 수강료는 모집이 시작될 때 정해집니다. 지금은 접수 중인 과정이 없어, 상담 신청에서 ‘청소년 리더십·소통 캠프’를 고르고 자녀 학년과 희망 지역을 남겨 주시면 일정이 나오는 대로 안내드립니다."],
+    // 이름이 '캠프'라 숙박을 묻는다 — 통학형(data.js commute)으로 확정된 기수가 접수 중일 때만 답한다 (2026-12-09 본사 새 모집 안내)
+    ...(open.some((x) => x.commute) ? [["캠프면 자고 오는 건가요?", `자고 오지 않습니다. ${open.filter((x) => x.commute).map((x) => `${youthSeasonLabel(x)} 과정은 아침에 강의장으로 와서 저녁에 집으로 돌아가는 통학형${x.hours ? `이고, 수업은 ${hoursText(x)}입니다` : "입니다"}`).join(". ")}. 부모님은 첫날과 둘째 날 시작 시각에 맞춰 보내 주시면 됩니다.`]] : []),
     ["수료증이 나오나요?", "네. 이틀을 모두 참여하고 마지막 시간의 비전 발표를 마친 학생은 미국 본사가 인증한 데일카네기 공식 수료증을 받습니다."],
     ["학교·학원·회사 단위로 캠프를 열 수 있나요?", "가능합니다. 청소년 데일카네기 교육은 기업과 공공기관이 임직원 자녀를 위해 도입해 온 프로그램이며, 학교·단체 일정에 맞춘 단체 캠프도 상담으로 설계합니다."],
     ["성인 데일카네기 과정과 무엇이 같고 무엇이 다른가요?", "자신감·인간관계·커뮤니케이션·리더십이라는 원칙은 성인 과정과 같습니다. 다만 학교생활·친구 관계·가족·진로처럼 청소년의 일상에서 바로 써먹을 수 있는 장면으로 바꾸어 다룹니다."],
@@ -2903,7 +2931,7 @@ function youthCampFaq() {
 function buildYouthCamp() {
   const c = COURSES.youth;
   const d = DETAIL.youth;
-  // 접수 중인 청소년 기수(2026-11-17 안내문: 서울 12.28~12.29) — 있으면 날짜·수강료를 보여 주고, 개강 뒤 빌드에서는 '상담 시 안내'로 돌아간다
+  // 접수 중인 청소년 기수(2026-12-09 기준 서울 01.18~01.19) — 있으면 날짜·수강료를 보여 주고, 개강 뒤 빌드에서는 '상담 시 안내'로 돌아간다
   const youthOpen = youthOpenRows();
   const YOUTH_CAMP_FAQ = youthCampFaq();
   const hero = `<section class="hero hero-course">
@@ -3041,7 +3069,8 @@ ${consultSection({ course: "youth-camp" })}`;
 
   return page({
     file: "youth-camp.html",
-    title: `청소년 리더십·소통 캠프 | ${c.name} 방학 2일`,
+    // 접수 중인 기수가 있으면 그 방학 이름을 앞세운다(개강 뒤 재빌드에서 빠진다). 과정 정식 이름은 youth.html 제목에 있다 (2026-12-09)
+    title: youthOpen.length ? `청소년 리더십·소통 캠프 | ${youthSeasonLabel(youthOpen[0])} ${REGIONS[youthOpen[0].region].name} ${youthOpen[0].weeks} 과정` : `청소년 리더십·소통 캠프 | ${c.name} 방학 2일`,
     // 설명문은 검색어를 앞에, 사실을 명사로 끊어서 (2026-10-02 규칙). 접수 중인 기수가 있으면 날짜·수강료를 적는다 — 개강 뒤 재빌드에서 빠진다
     desc: youthOpen.length
       ? `청소년 리더십·소통 캠프, 발표·모둠 과제·친구 관계 연습, ${youthOpen.map((x) => `${youthSeason(x)} ${x.open}~${x.close} ${REGIONS[x.region].name}`).join("·")}, 초6~고1${youthOpen[0].fee != null ? `, 수강료 ${feeMan(youthOpen[0].fee)}` : ""}, 상담 신청.`
@@ -3101,7 +3130,8 @@ fs.writeFileSync(path.join(OUT, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
 
 // rss.xml — 네이버 서치어드바이저 제출용 (항목 추가 시 pubDate는 고정 날짜로 기입)
 const RSS_ITEMS = [
-  { title: `${YEAR_LABEL} 데일카네기 전국 공개과정 개강 일정 안내`, link: `${BASE_URL}/`, date: "Mon, 20 Jul 2026 09:00:00 +0900", desc: "최고경영자 코스·데일카네기 코스(DCC)·리더십·세일즈·프레젠테이션 과정의 전국 개강 일정과 지역별 모집 안내." },
+  // 홈 항목은 하나만 둔다 — 일정이 새 학기로 바뀌면 제목·날짜·설명을 같이 고친다(제목만 바뀌면 옛 날짜에 새 학기 이름이 붙는다, 2026-12-09)
+  { title: "2027 상반기 데일카네기 공개과정 전국 개강 일정과 수강료", link: `${BASE_URL}/`, date: "Wed, 09 Dec 2026 09:00:00 +0900", desc: "최고경영자 코스와 차세대 경영자 과정, 데일카네기 코스(DCC) 2027 상반기 지역별 개강일·기간·수강료. 대구 1.11, 서울 1.12, 광주 1.19, 부산 1.26, 울산 1.28 개강. 일정은 바뀔 수 있어 상담 때 다시 안내드립니다." },
   ...REVIEWS.map((rv, i) => ({
     title: `[수강 후기] ${rv.title}`,
     link: `${BASE_URL}/reviews.html`,
@@ -3115,12 +3145,12 @@ const RSS_ITEMS = [
     date: new Date(g.date + "T09:00:00+09:00").toUTCString(),
     desc: g.desc,
   })),
-  { title: `${NEXT_TERM} 데일카네기 과정 사전 안내`, link: `${BASE_URL}/next-term.html`, date: "Thu, 15 Oct 2026 09:00:00 +0900", desc: `올해 개강이 지난 과정은 ${NEXT_TERM}에 다음 기수가 예정되어 있습니다. 일정은 모집 상황에 따라 상담 시 안내드립니다.` },
+  { title: `${NEXT_TERM} 데일카네기 과정 사전 안내`, link: `${BASE_URL}/next-term.html`, date: "Thu, 15 Oct 2026 09:00:00 +0900", desc: `데일카네기 최고경영자 과정 ${NEXT_TERM} 기수 사전 안내 신청. 일정은 모집 상황에 따라 상담 시 안내드립니다.` },
   { title: "청소년 리더십·소통 캠프 안내", link: `${BASE_URL}/youth-camp.html`, date: "Thu, 15 Oct 2026 09:00:00 +0900", desc: "자신감·소통·리더십을 이틀 동안 직접 연습하는 데일카네기 청소년 방학 집중 과정." },
   // 2026-11-17 본사 안내문 반영 소식 — 날짜가 붙은 공지라 개강 뒤에도 그대로 둔다(다음 방학 과정은 새 항목으로)
-  //   2026-12-02 본사가 일정을 2027.01.18~01.19 로 조정한다고 알려 와 이 항목의 날짜도 바꿨다(틀린 날짜를 남기지 않는다)
-  { title: "2026 겨울방학 카네기 청소년 리더십 과정 모집 안내 (서울 1.18~1.19)", link: `${BASE_URL}/youth.html`, date: "Tue, 17 Nov 2026 09:00:00 +0900", desc: "초6~고1 대상 2일 16시간 집중 과정. 2027년 1월 18일(월)~19일(화) 서울 데일카네기코리아 본원, 수강료 77만 원, 2일 모두 중식 제공, 미국 본사 인증 공식 수료증." },
-  { title: "2027 상반기 데일카네기 공개과정 전국 개강 일정", link: `${BASE_URL}/`, date: "Wed, 02 Dec 2026 09:00:00 +0900", desc: "최고경영자 코스 22개 지역·서울 DCC 2027 상반기 개강 예정일. 서울 1.12, 대구 1.11, 부산 1.26 등. 일정은 소폭 바뀔 수 있어 상담 때 다시 안내드립니다." },
+  //   2026-12-02 본사가 일정을 2027.01.18~01.19 로 조정한다고 알려 와 이 항목의 날짜도 바꿨다(틀린 날짜를 남기지 않는다).
+  //   2026-12-09 본사 새 모집 안내(2027 겨울방학·통학형)로 이름과 날짜를 맞췄다
+  { title: "2027 겨울방학 카네기 청소년 리더십 과정 모집 안내 (서울 1.18~1.19)", link: `${BASE_URL}/youth.html`, date: "Wed, 09 Dec 2026 09:00:00 +0900", desc: "초6~고1 대상 통학형 2일 과정, 하루 8시간씩 총 16시간. 2027년 1월 18일(월)~19일(화) 서울 데일카네기코리아 본원, 정원 20명, 수강료 77만 원, 2일 모두 중식 제공, 미국 본사 인증 공식 수료증." },
   { title: "[기업교육] 기업 맞춤 교육 안내 — 진단에서 시작하는 사내교육", link: `${BASE_URL}/corporate.html`, date: "Sat, 05 Sep 2026 09:00:00 +0900", desc: "팀장 교육, 성과관리·코칭·피드백, 협업·소통, 조직문화·변화관리, 세일즈까지 150여 개 모듈로 회사마다 다르게 설계하는 데일카네기 기업교육." },
   ...TOPICS.map((t) => ({
     title: `[기업교육] ${t.h1 || t.keyword}`,
