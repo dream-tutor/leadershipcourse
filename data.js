@@ -21,17 +21,18 @@ const FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbwM_RUWCIPUWOAheg
 const PHONE = { display: "010-2635-5114", tel: "01026355114" };
 
 // ------------------------------------------------------------
-// 개강 일정 (2027 상반기) — 2026-12-09 본사 개강일정 목록(22개 과정: 개강일·요일·기간·수강료, 사장님 전달)에 맞췄다.
+// 개강 일정 (2027 상반기) — 2026-12-16 본사 개강일정 목록(23개 과정: 개강일·요일·기간·수강료, 사장님 전달)에 맞췄다.
+//   12-09 목록(22개)과 다른 것은 둘뿐이다 — 대전 CEO 53기 03.04(목) → 03.09(화), 인천 CEO(03.16 화, 290만 원) 추가.
 //   그 앞 기준은 2026-12-02 본사 개강 예정표(24개, 개강일·요일만)였다.
 // course: 과정 코드 / region: 지역 slug / gi: 기수
 // open이 "MM.DD" 형식이 아니면(예: "3월 중") 세부 일정 미정으로 처리됨
 // 이미 개강한 기수는 지우지 않아도 됨 — 빌드 시 오늘 날짜 기준으로 "개강 완료"로 자동 표기(페이지에서도 접속 시점 기준 재계산)
 // ※ 본사 목록에는 수료일이 없다 — close 는 같은 요일·주수로 셈한 값(8주 +49일·12주 +77일·16주 +105일, 화면에는 표기하지 않고 '종료' 상태 계산에만 사용).
 //   "대략 일정"으로 받은 것이라 바뀐 목록이 오면 이 표와 대조할 것.
-// ※ 수강료는 12-09 본사 목록의 금액이다(feeEst 없음).
+// ※ 수강료는 본사 목록의 금액이다(feeEst 없음, 12-09·12-16 두 목록이 같다).
 //   feeEst: true 는 본사 금액을 받기 전 지난 기수 금액을 넣어 둔 것 — 화면에 '(예정)'과 '지난 기수 기준, 바뀔 수 있음' 안내가 붙고
 //   구조화 데이터(Offer)에는 넣지 않는다(사장님 12-02 "같은 금액을 넣되 대략이고 변동 가능하다고 언급"). 본사 금액을 받으면 fee 를 고치고 feeEst 를 뺄 것.
-// ※ 12-02 예정표에는 있었지만 12-09 목록에는 없는 5개 — 상주 CEO 22 · 서울 DCC · 이천여주양평 CEO 52 · 포항 CEO 29 · 구미 CEO 23.
+// ※ 12-02 예정표에는 있었지만 12-09·12-16 목록에는 없는 5개 — 상주 CEO 22 · 서울 DCC · 이천여주양평 CEO 52 · 포항 CEO 29 · 구미 CEO 23.
 //   아직 등록 전인지 열지 않는 것인지 몰라 그대로 두고 feeEst 도 남겼다 — 사장님 12-09 "그대로 두기".
 //   본사 목록에 다시 나오면 날짜·금액을 맞추고(feeEst 빼기), 열지 않는다는 연락이 오면 그 줄만 지운다(두 사이트 빌드·배포, site2 test-dates.js 기대 기수도 같이).
 // ※ 시흥 65·고양 55·광주하남 52·대전 53 은 2026 하반기 목록과 같은 기수 번호, 이천여주양평 52 는 하반기 53 보다 작은 번호다 — 본사 표대로 싣는다.
@@ -62,14 +63,16 @@ const SCHEDULE = [
   { name: "서울 DCC",           course: "dcc",   region: "seoul",         gi: "",    open: "02.25", close: "04.15", day: "목",   weeks: "8주",  fee: 1300000, feeEst: true },
   { name: "용인 CEO",            course: "ceo",   region: "yongin",        gi: "59",  open: "02.25", close: "05.13", day: "목",   weeks: "12주", fee: 2900000, time: "저녁" },
   { name: "수원 CEO",            course: "ceo",   region: "suwon",         gi: "68",  open: "03.04", close: "05.20", day: "목",   weeks: "12주", fee: 2900000, time: "18:00~22:00" },
-  { name: "대전 CEO",            course: "ceo",   region: "daejeon",       gi: "53",  open: "03.04", close: "05.20", day: "목",   weeks: "12주", fee: 2900000 },
   { name: "전북 CEO",            course: "ceo",   region: "jeonbuk",       gi: "50",  open: "03.04", close: "06.17", day: "목",   weeks: "16주", fee: 3800000 },
   { name: "화성오산 CEO",         course: "ceo",   region: "hwaseong-osan", gi: "43",  open: "03.08", close: "05.24", day: "월",   weeks: "12주", fee: 2900000, time: "저녁" },
+  { name: "대전 CEO",            course: "ceo",   region: "daejeon",       gi: "53",  open: "03.09", close: "05.25", day: "화",   weeks: "12주", fee: 2900000 },
   { name: "부산 DCC",           course: "dcc",   region: "busan",         gi: "116", open: "03.10", close: "04.28", day: "수",   weeks: "8주",  fee: 1300000 },
   { name: "시흥 CEO",            course: "ceo",   region: "siheung",       gi: "65",  open: "03.11", close: "05.27", day: "목",   weeks: "12주", fee: 2900000, time: "저녁" },
   { name: "서울 차세대 경영자",    course: "ceo",   region: "seoul",         gi: "2",   open: "03.11", close: "05.27", day: "목",   weeks: "12주", fee: 3600000, variant: "차세대 경영자 과정" },
   { name: "고양 CEO",            course: "ceo",   region: "goyang",        gi: "55",  open: "03.15", close: "05.31", day: "월",   weeks: "12주", fee: 2900000, time: "저녁" },
   { name: "진주 CEO",            course: "ceo",   region: "jinju",         gi: "76",  open: "03.15", close: "05.31", day: "월",   weeks: "12주", fee: 2700000 },
+  // 인천 CEO: 12-16 본사 목록에 기수 번호 없이 왔다 — 전에도 최고경영자 코스가 열렸던 지역이라 '신규·첫 기수'라고 쓰지 않는다
+  { name: "인천 CEO",            course: "ceo",   region: "incheon",       gi: "",    open: "03.16", close: "06.01", day: "화",   weeks: "12주", fee: 2900000 },
   { name: "여수 CEO",            course: "ceo",   region: "yeosu",         gi: "5",   open: "03.18", close: "06.03", day: "목",   weeks: "12주", fee: 2750000 },
   { name: "천안아산 CEO",         course: "ceo",   region: "cheonan-asan",  gi: "17",  open: "03.30", close: "06.15", day: "화",   weeks: "12주", fee: 2900000 },
   // 이천여주양평 52: 12-02 예정표 '3월 중 개강' — 날짜·요일 미정
@@ -91,6 +94,11 @@ const BRANCH = {
   changwon:{ label: "창원·경남지사",          tel: "055-264-8155", addr: "경남 창원시 의창구 충혼로 91" },
   gwangju: { label: "광주지사",              tel: "062-365-1912", addr: "광주광역시 서구 상무대로 773 세정아울렛 3층" },
   ulsan:   { label: "울산지사",              tel: "052-261-0113", addr: "울산광역시 남구 수암로 255" },
+  // 담당 지사가 확인되지 않은 지역(지금은 인천)이 쓴다 — 본사의 지사 주소 안내에 인천이 없다(2026-12-16).
+  //   tbd 가 있으면 두 사이트가 '○○지사 관할·운영' 문장과 그 지역 동문 모임이 있다는 문장을 쓰지 않는다.
+  //   담당을 알게 되면 REGIONS 의 branch 를 그 지사로 바꾼다. 그때 같은 지사에 다른 지역 동문회가 있으면 '아직 동문회가 없습니다'·'인근 지역 모임과 함께
+  //   활동합니다' 같은 문장이 저절로 나오니, 그 지역 동문회가 있는지 먼저 확인해 ALUMNI 도 같이 채울 것. 새 지사를 만들면 site2 BRANCH_ORDER 에도 넣을 것
+  korea:   { label: "데일카네기코리아",       tel: "02-556-0113",  addr: "서울시 강남구 역삼로17길 47 카네기빌딩", tbd: true },
 };
 
 const REGIONS = {
@@ -100,6 +108,7 @@ const REGIONS = {
   "daejeon":       { name: "대전",           branch: "daejeon",  venue: "대전 카네기 강의장 (유성구 유성대로 875 비에스타워 401호)" },
   "gwangju":       { name: "광주",           branch: "gwangju",  venue: "광주 카네기 비즈니스센터 (서구 상무대로 773 세정아울렛 3층)" },
   "ulsan":         { name: "울산",           branch: "ulsan",    venue: "울산 지정 강의장 (등록 시 개별 안내)" },
+  "incheon":       { name: "인천",           branch: "korea",    venue: "인천 지정 강의장 (등록 시 개별 안내)" },
   "jeonbuk":       { name: "전북(전주)",      branch: "jeonbuk",  venue: "전북카네기 인재개발원 (전주시 완산구 석산1길 14, 3층)" },
   "cheonan-asan":  { name: "천안·아산",       branch: "daejeon",  venue: "충남스마트워크센터 5층 (천안시 서북구 축구센터로 163)" },
   "sejong":        { name: "세종",           branch: "daejeon",  venue: "세종 지정 강의장 (등록 시 개별 안내)" },

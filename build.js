@@ -154,7 +154,10 @@ function youthAdmissionHtml({ alt = false, id = "admission", region = null } = {
 //   datePublished: 시드로 2026-07-20 ~ 2026-08-31 사이에 분산 고정.
 // ------------------------------------------------------------
 //   EDITED: 본문을 실제로 고친 페이지는 고친 날을 적는다 — 시드 날짜보다 늦을 때만 쓰인다(2026-12-16)
-const EDITED = { "ceo.html": "2026-12-16", "dcc.html": "2026-12-16", "about.html": "2026-12-16" };
+const EDITED = { "ceo.html": "2026-12-16", "dcc.html": "2026-12-16", "about.html": "2026-12-16", "daejeon.html": "2026-12-16" };
+//   BORN: 나중에 새로 만든 페이지는 처음 올린 날이 공개일이다 — 시드로 뽑은 2026년 여름 날짜를 쓰지 않는다 (2026-12-16 인천)
+const BORN = [[/^incheon[.-]/, "2026-12-16"]];
+const bornOn = (file) => (BORN.find(([re]) => re.test(file)) || [])[1] || "";
 const SITE_LAUNCH_EPOCH = Date.UTC(2026, 6, 20); // 2026-07-20
 const LAUNCH_SPAN_DAYS = 43;                     // ~ 2026-08-31
 function seedHash(s) {
@@ -248,7 +251,7 @@ function page({ file, title, desc, body, hero = "", jsonld = null, crumbs = null
   // 날짜: 기존 JSON-LD에 실제 발행일(칼럼 Article 등)이 있으면 그 값을 우선
   const dates = pageDates(file);
   const primaryLd = Array.isArray(jsonld) ? jsonld[0] : jsonld; // 배열이면 첫 항목(Article 등)을 날짜 기준으로
-  const published = primaryLd && typeof primaryLd.datePublished === "string" ? primaryLd.datePublished : dates.datePublished;
+  const published = primaryLd && typeof primaryLd.datePublished === "string" ? primaryLd.datePublished : [dates.datePublished, bornOn(file)].sort().pop();
   const modified = [dates.dateModified, published, EDITED[file] || ""].sort().pop();
   const dateLabel = modified.replace(/-/g, ".");
 
@@ -1596,7 +1599,7 @@ function dccIntroHtml(slug) {
     <ul class="check-list" style="margin-top:14px">
       <li>대상: 성과 향상과 리더십 역량 증진을 원하는 모든 성인</li>
       <li>구성: 주 1회(3.5시간) × 8주 — 매주 도전 과제를 수행하며 변화를 체감하는 실습형 과정</li>
-      <li>${r.name} 개설: ${dccRows.length ? "현재 공개과정 일정은 아래 지역에서 운영 중이며" : "지금 접수 중인 데일카네기 코스 공개과정 기수는 없으며"}, 기업·단체 단위 ${r.name} 맞춤 개설(${b.label} 관할)은 하단 상담 신청이나 전화 상담으로 문의하실 수 있습니다</li>
+      <li>${r.name} 개설: ${dccRows.length ? "현재 공개과정 일정은 아래 지역에서 운영 중이며" : "지금 접수 중인 데일카네기 코스 공개과정 기수는 없으며"}, 기업·단체 단위 ${r.name} 맞춤 개설${b.tbd ? "" : `(${b.label} 관할)`}은 하단 상담 신청이나 전화 상담으로 문의하실 수 있습니다</li>
     </ul>
     ${dccRows.length ? `<h3 class="sec-title-sm" style="margin-top:26px">현재 접수 중인 데일카네기 코스 일정</h3>${scheduleTable(dccRows, { label: "데일카네기 코스 개강 일정표" })}` : ""}
     <p class="sec-sub" style="margin-top:14px"><a href="${comboFile(slug, "dcc")}">${r.name} 데일카네기 코스 안내 →</a> · <a href="dcc.html">DCC 과정 상세(커리큘럼·기대 효과) →</a></p>
@@ -1638,7 +1641,7 @@ function buildRegion(slug) {
   const activeKinds = [...new Set(rows.filter(isActive).map((s) => s.course))];
   const kindName = (k) => (k === "ceo" ? `최고경영자 코스${mainCeo && mainCeo.gi && !mainCeoPast ? " " + mainCeo.gi + "기" : ""}` : COURSES[k] ? COURSES[k].name : k.toUpperCase());
   const heroTitle = mainCeo && !multi
-    ? `${r.name} 데일카네기 <br>최고경영자 코스 <span class="gi">${mainCeo.gi ? mainCeo.gi + "기" : "신규"}</span>`
+    ? `${r.name} 데일카네기 <br>최고경영자 코스${mainCeo.gi ? ` <span class="gi">${mainCeo.gi}기</span>` : ""}`
     : multi
       ? `${r.name} 데일카네기 <br>${(rows.some(isActive) ? rows.filter(isActive) : rows).every(inBaseYear) ? YEAR_LABEL + " " : ""}공개과정 <span class="gi">${activeKinds.length ? `${activeKinds.length}개 과정 모집` : "과정 안내"}</span>`
       : `${r.name} 데일카네기 과정 안내`;
@@ -1700,10 +1703,10 @@ ${rows.length > 1 ? `<section class="section">
 <section class="section alt">
   <div class="wrap narrow">
     <h2 class="sec-title">${r.name} CEO 모임 · 경영자 네트워킹을 찾고 계신가요</h2>
-    <p>대표의 고민은 회사 안에서 나누기 어렵습니다. 그래서 ${r.name}의 많은 경영자들이 최고경영자 코스를 교육이자 동시에 검증된 경영자 모임으로 선택합니다.
+    <p>대표의 고민은 회사 안에서 나누기 어렵습니다. 그래서 ${BRANCH[r.branch].tbd ? "최고경영자 코스를 교육이자 경영자 모임으로 찾는 분들이 많습니다." : `${r.name}의 많은 경영자들이 최고경영자 코스를 교육이자 동시에 검증된 경영자 모임으로 선택합니다.`}
     매주 저녁, 같은 지역에서 사업을 이끄는 CEO·임원·전문직 동기들과 ${ceoWeeks}를 함께 통과하며 쌓인 신뢰는 명함 교환식 모임과는 밀도가 다릅니다.</p>
-    <ul class="check-list" style="margin-top:14px">
-      <li>${r.name} 지역 기수 동기 모임 — 수료 후에도 계속되는 정기 교류</li>
+    <ul class="check-list" style="margin-top:14px">${BRANCH[r.branch].tbd ? "" : `
+      <li>${r.name} 지역 기수 동기 모임 — 수료 후에도 계속되는 정기 교류</li>`}
       <li>한국카네기클럽 정회원 — 전국 30,000명 경영자 동문 네트워크</li>
       <li>조찬포럼 · 트레킹 · 골프 · 세미나 등 문화활동</li>
     </ul>
