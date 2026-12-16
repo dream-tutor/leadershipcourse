@@ -153,6 +153,8 @@ function youthAdmissionHtml({ alt = false, id = "admission", region = null } = {
 //   dateModified: 이번 달 안의 시드 고정 날짜(1~28일). 아직 오지 않은 날이면 지난달 같은 날.
 //   datePublished: 시드로 2026-07-20 ~ 2026-08-31 사이에 분산 고정.
 // ------------------------------------------------------------
+//   EDITED: 본문을 실제로 고친 페이지는 고친 날을 적는다 — 시드 날짜보다 늦을 때만 쓰인다(2026-12-16)
+const EDITED = { "ceo.html": "2026-12-16", "dcc.html": "2026-12-16", "about.html": "2026-12-16" };
 const SITE_LAUNCH_EPOCH = Date.UTC(2026, 6, 20); // 2026-07-20
 const LAUNCH_SPAN_DAYS = 43;                     // ~ 2026-08-31
 function seedHash(s) {
@@ -247,7 +249,7 @@ function page({ file, title, desc, body, hero = "", jsonld = null, crumbs = null
   const dates = pageDates(file);
   const primaryLd = Array.isArray(jsonld) ? jsonld[0] : jsonld; // 배열이면 첫 항목(Article 등)을 날짜 기준으로
   const published = primaryLd && typeof primaryLd.datePublished === "string" ? primaryLd.datePublished : dates.datePublished;
-  const modified = dates.dateModified < published ? published : dates.dateModified;
+  const modified = [dates.dateModified, published, EDITED[file] || ""].sort().pop();
   const dateLabel = modified.replace(/-/g, ".");
 
   // JSON-LD: 기존 객체에 날짜 추가(Organization 제외) → 없으면 WebPage 추가, 브레드크럼은 별도 블록
@@ -929,6 +931,12 @@ function buildAbout() {
       <div><span>3단계</span><strong>지식 Knowledge</strong><p>성과가 증명된 근본적이고 체계적인 개념과 원리·원칙을 익힙니다.</p></div>
       <div><span>4단계</span><strong>연습 Practice</strong><p>코치의 코칭을 통해 습득한 지식을 스킬로 만들어 비즈니스 현장에 적용합니다.</p></div>
     </div>
+    <div style="max-width:780px;margin-top:34px;display:grid;gap:12px">
+      <h3 class="sec-title-sm" style="margin-bottom:0">설명보다 연습이 긴 이유</h3>
+      <p>데일카네기 과정에서는 배운 것을 알고만 있는 상태를 <strong>지식의 덫</strong>이라고 부릅니다. 인간관계 원칙 서른 가지를 외웠어도 내일 아침 직원에게 건네는 말이 어제와 같다면 아직 덫 안에 있는 셈입니다. 그래서 수업에서는 설명을 짧게 하고 연습에 가장 긴 시간을 씁니다.</p>
+      <p>데일 카네기는 『인간관계론』에 심리학자 윌리엄 제임스의 말을 옮겨 적었습니다. 감정은 마음먹은 대로 바뀌지 않지만 행동은 바꿀 수 있고, 행동이 달라지면 감정도 뒤따라 달라진다는 내용입니다. 자신감이 생기기를 기다리지 않고 발표부터 해 보는 것도 이 때문입니다.</p>
+      <p>같은 책에는 알프레드 아들러의 말도 나옵니다. 다른 사람에게 관심이 없는 사람이 살면서 가장 큰 어려움을 겪는다는 이야기입니다. 그래서 수업 초반에는 동기의 이름을 외우고 그 사람의 이야기를 듣는 연습을 합니다.</p>
+    </div>
   </div>
 </section>
 
@@ -1078,11 +1086,13 @@ function admissionHtml() {
     <h2 class="sec-title">모집 요강</h2>
     <p class="sec-sub">서울 본원 기준 공통 안내입니다. 지역별 세부 조건은 각 지역 페이지와 상담 시 안내드립니다.</p>
     <dl class="info-list">
+      <div><dt>지원 자격</dt><dd>${CC.ADMISSION.eligible}</dd></div>
       <div><dt>강 사</dt><dd>${CC.ADMISSION.instructor}</dd></div>
       <div><dt>교육 자료</dt><dd>${CC.ADMISSION.materials}</dd></div>
       <div><dt>접수 기간</dt><dd>${CC.ADMISSION.deadline}</dd></div>
       <div><dt>모집 절차</dt><dd>${CC.ADMISSION.apply}</dd></div>
-      <div><dt>환불 규정</dt><dd><ul class="refund-list">${CC.ADMISSION.refund.map(([k, v]) => `<li><span>${k}</span>${v}</li>`).join("")}</ul></dd></div>
+      <div><dt>납부 방법</dt><dd>${CC.ADMISSION.pay}</dd></div>
+      <div><dt>환불 규정</dt><dd><ul class="refund-list">${CC.ADMISSION.refund.map(([k, v]) => `<li><span>${k}</span> ${v}</li>`).join("")}</ul></dd></div>
       <div><dt>문의·접수</dt><dd><a href="#consult">하단 상담 신청 양식으로 접수해 주세요 →</a></dd></div>
     </dl>
   </div>
@@ -1098,9 +1108,24 @@ const FAQ_DUR = {
   ceo: CEO_ODD_WEEKS.length ? `12주(${CEO_ODD_WEEKS.map(([g, w]) => `${josa(regionPlain(g), "은", "는")} ${w}`).join(", ")})` : "12주",
   dcc: !DCC_WEEKS.length ? "8주" : DCC_WEEKS.length === 1 ? `${DCC_WEEKS[0]}주` : `${DCC_WEEKS[0]}~${DCC_WEEKS[DCC_WEEKS.length - 1]}주`,
 };
+// 두 과정의 차이 문답에 쓰는 수강료 — 본사 금액이 정해진 기수만 센다(feeEst 제외). 어느 한쪽이라도 없으면 그 줄을 뺀다 (2026-12-16)
+const feeSpan = (key) => {
+  const v = SCHEDULE.filter((x) => x.course === key && x.fee != null && !x.feeEst).map((x) => x.fee);
+  if (!v.length) return "";
+  const lo = Math.min(...v), hi = Math.max(...v);
+  return lo === hi ? feeMan(lo) : `${feeMan(lo).replace(/ 원$/, "")}~${feeMan(hi)}`;
+};
+const feeSaid = (key) => `${feeSpan(key).includes("~") ? "지역에 따라 " : ""}${feeSpan(key)}`; // 금액이 하나뿐이면 '지역에 따라'를 붙이지 않는다
+const FAQ_FEE_LINE = feeSpan("ceo") && feeSpan("dcc")
+  ? `<li><strong>수강료</strong>: ${YEAR_LABEL} 기준으로 최고경영자 코스는 ${feeSaid("ceo")}, 데일카네기 코스는 ${feeSaid("dcc")}입니다.</li>` : "";
+// only 가 적힌 질문은 그 과정 페이지에만 내보낸다
+const faqGroups = (key) => CC.FAQ.map((g) => ({ ...g, items: g.items.filter((it) => !it.only || it.only === key) })).filter((g) => g.items.length);
 function faqAnswer(item, key, dur) {
   return item.a
     .replace(/\{DUR\}/g, dur || FAQ_DUR[key] || "8~12주")
+    .replace(/\{CEO_DUR\}/g, FAQ_DUR.ceo)
+    .replace(/\{DCC_DUR\}/g, FAQ_DUR.dcc)
+    .replace(/\{FEE_LINE\}/g, FAQ_FEE_LINE)
     .replace(/\{ALUMNI_LINK\}/g, key === "ceo" ? '<a href="#alumni">지역별 동문 활동</a>' : '<a href="ceo.html#alumni">지역별 동문 활동</a>');
 }
 function faqHtml(key) {
@@ -1108,7 +1133,7 @@ function faqHtml(key) {
   <div class="wrap narrow">
     <h2 class="sec-title">자주 묻는 질문</h2>
     <p class="sec-sub">상담에서 가장 많이 받는 질문을 모았습니다. 질문을 누르면 답변이 열립니다.</p>
-    ${CC.FAQ.map((g) => `<h3 class="sec-title-sm faq-cat">${g.cat}</h3>${g.lead ? `<p class="sec-sub" style="margin-bottom:14px">${g.lead}</p>` : ""}
+    ${faqGroups(key).map((g) => `<h3 class="sec-title-sm faq-cat">${g.cat}</h3>${g.lead ? `<p class="sec-sub" style="margin-bottom:14px">${g.lead}</p>` : ""}
     <div class="faq-list">
       ${g.items.map((it) => `<details class="faq-item"><summary>${it.q}</summary><div class="faq-a">${faqAnswer(it, key)}</div></details>`).join("\n")}
     </div>`).join("\n")}
@@ -1116,11 +1141,12 @@ function faqHtml(key) {
 </section>`;
 }
 function faqJsonld(key) {
-  const strip = (h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  // 글 속에서 굵게·링크로 쓴 태그는 빈칸 없이 지운다 — 예전에는 '확인하는 것 입니다'처럼 벌어졌다 (2026-12-16)
+  const strip = (h) => h.replace(/<\/?(?:strong|b|em|a|span)\b[^>]*>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: CC.FAQ.flatMap((g) => g.items.map((it) => ({
+    mainEntity: faqGroups(key).flatMap((g) => g.items.map((it) => ({
       "@type": "Question", name: it.q,
       acceptedAnswer: { "@type": "Answer", text: strip(faqAnswer(it, key)) },
     }))),
@@ -1205,7 +1231,8 @@ const DETAIL = {
       ["7주", "우호적인 인간관계 형성 · 열렬한 협력을 얻는 법"], ["8주", "칭찬을 통한 동기부여 · 열정 개발"],
       ["9주", "열렬한 협력 창출 · 유연성 개발"], ["10주", "건설적인 의견 제시 · 스트레스 관리"],
       ["11주", "리더십 개발 · 타인 감동 리더십"], ["12주", "혁신적인 성과 및 비전 재설정"],
-    ],
+    ].map((row, i) => [...row, CC.CEO_WEEKLY[i]]),
+    curriculumSub: "12주 과정 기준입니다. 일주일에 한 번 모여 두 세션씩, 모두 24개 세션을 진행합니다. 수업에서 정한 약속을 회사와 집에서 실천하고, 몇 주 뒤 수업에서 그 결과를 발표합니다.",
     extra: `<section class="section alt"><div class="wrap">
       <h2 class="sec-title">최고경영자과정 특전</h2>
       <div class="perk-grid">
@@ -1393,7 +1420,12 @@ ${ntBox ? `<section class="section nt-sec"><div class="wrap narrow">${ntBox}</di
     <div class="fact-row">
       <div><span>기간</span><strong>${c.duration}</strong></div>
       <div><span>대상</span><strong>${c.target}</strong></div>
-    </div>
+    </div>${key === "dcc" ? `
+    <h2 class="sec-title-sm" style="margin-top:34px">다섯 영역을 훈련합니다</h2>
+    <dl class="info-list">
+      ${CC.DCC_FIVE.map(([t, p]) => `<div><dt>${t}</dt><dd>${p}</dd></div>`).join("\n      ")}
+    </dl>
+    <p class="sec-sub" style="margin-top:14px;margin-bottom:0">데일카네기 코스는 한 사람이 달라지면 팀 안에 신뢰가 생기고, 그 신뢰가 일의 성과로 이어진다고 봅니다.</p>` : ""}
   </div>
 </section>
 
@@ -1414,10 +1446,11 @@ ${key === "ceo" ? ceoIntroExtra() : ""}
 
 <section class="section">
   <div class="wrap">
-    <h2 class="sec-title">커리큘럼</h2>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(c.name)} 커리큘럼 표"><table class="curri">
+    <h2 class="sec-title">커리큘럼</h2>${d.curriculumSub ? `
+    <p class="sec-sub">${d.curriculumSub}</p>` : ""}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="${esc(c.name)} 커리큘럼 표"><table class="curri"${d.curriculum[0][2] ? ' style="min-width:0"' : ""}>
       <thead><tr><th>구분</th><th>교육 내용</th></tr></thead>
-      <tbody>${d.curriculum.map(([w, t]) => `<tr><td class="td-week">${w}</td><td>${t}</td></tr>`).join("")}</tbody>
+      <tbody>${d.curriculum.map(([w, t, act]) => `<tr><td class="td-week">${w}</td><td>${act ? `<strong>${t}</strong> <span class="dd-note">${act}</span>` : t}</td></tr>`).join("")}</tbody>
     </table></div>
   </div>
 </section>
