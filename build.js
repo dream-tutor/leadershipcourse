@@ -136,7 +136,7 @@ function youthAdmissionHtml({ alt = false, id = "admission", region = null } = {
           <div><dt>문의·접수</dt><dd><a href="#consult">상담 신청 양식으로 접수해 주세요 →</a></dd></div>
         </dl>
       </div>
-      <p class="sec-sub lu-past" hidden>${r.name} ${youthSeason(x)} 과정(${x.open}~${x.close})은 개강했습니다. ${pastNote}</p>
+      ${fromOpenDay(isoDay(schedDate(x.open)), `<p class="sec-sub lu-past" hidden>${r.name} ${youthSeason(x)} 과정(${x.open}~${x.close})은 개강했습니다. ${pastNote}</p>`)}
     </div>`;
   }).join("\n");
   return `<section class="section${alt ? " alt" : ""}" id="${id}">
@@ -149,12 +149,22 @@ function youthAdmissionHtml({ alt = false, id = "admission", region = null } = {
 }
 
 // ------------------------------------------------------------
+// 개강일이 되어야 필요한 안내문 — 개강 전 HTML 에는 글을 넣지 않고, 접속 시점에 개강일이 됐으면 그 자리에 끼워 넣는다 (2026-12-22 점검 83번)
+//   전에는 hidden 으로 미리 넣어 두어, 글자만 모아 읽는 로봇이 접수 중인 기수를 마감으로 읽을 수 있었다.
+//   끼워 넣는 글은 hidden 인 채로 두고, 보이게 하는 일은 지금처럼 하단 스크립트가 한다(그래서 하단 스크립트보다 앞에 있어야 한다). 날짜 셈도 하단 스크립트와 같다.
+// ------------------------------------------------------------
+const fromOpenDay = (openIso, html) =>
+  `<script>(function(s){var n=new Date();if(Date.parse("${openIso}")<=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()))s.insertAdjacentHTML("afterend",${JSON.stringify(html).replace(/</g, "\\u003c")});})(document.currentScript);</script>`;
+
+// ------------------------------------------------------------
 // 페이지 날짜 — 파일명 시드 기반, 월 단위로만 변동 (주간 랜덤 회전 없음)
 //   dateModified: 이번 달 안의 시드 고정 날짜(1~28일). 아직 오지 않은 날이면 지난달 같은 날.
 //   datePublished: 시드로 2026-07-20 ~ 2026-08-31 사이에 분산 고정.
 // ------------------------------------------------------------
 //   EDITED: 본문을 실제로 고친 페이지는 고친 날을 적는다 — 시드 날짜보다 늦을 때만 쓰인다(2026-12-16)
-const EDITED = { "ceo.html": "2026-12-16", "dcc.html": "2026-12-16", "about.html": "2026-12-16", "daejeon.html": "2026-12-16" };
+//   글의 뜻이 달라진 페이지만 적는다. 낱말이나 단추 글자만 바뀐 페이지는 넣지 않는다(2026-12-22 점검 155번 — 12-16 에 일정 줄이 크게 바뀐 홈·사전 안내가 빠져 있었다)
+const EDIT_1222 = "2026-12-22"; // 12-22 점검 수정을 배포한 날
+const EDITED = { "ceo.html": "2026-12-16", "dcc.html": "2026-12-16", "daejeon.html": "2026-12-16", "index.html": "2026-12-16", "next-term.html": "2026-12-16", "about.html": EDIT_1222 };
 //   BORN: 나중에 새로 만든 페이지는 처음 올린 날이 공개일이다 — 시드로 뽑은 2026년 여름 날짜를 쓰지 않는다 (2026-12-16 인천)
 const BORN = [[/^incheon[.-]/, "2026-12-16"]];
 const bornOn = (file) => (BORN.find(([re]) => re.test(file)) || [])[1] || "";
@@ -898,6 +908,15 @@ ${consultSection()}`;
 // ------------------------------------------------------------
 // 데일 카네기 소개
 // ------------------------------------------------------------
+// 연표의 해는 두 카네기 사이트에 이미 적어 둔 것만 쓴다 (2026-12-22 점검 156번)
+const ABOUT_YEARS = [
+  [1888, "출생"],
+  [1912, "뉴욕 YMCA에서 첫 스피치 강좌"],
+  [1936, "『인간관계론』"],
+  [1948, "『자기관리론』"],
+  [1955, "별세"],
+  [1992, "한국에서 교육 시작"],
+];
 function buildAbout() {
   const hero = `<section class="hero hero-sm">
   <div class="wrap hero-inner">
@@ -917,6 +936,10 @@ function buildAbout() {
       신념 아래 인간관계·커뮤니케이션·자신감·스트레스 관리를 훈련 가능한 역량으로 정립했습니다.</p>
       <p>그의 저서 <em>카네기 인간관계론</em>, <em>카네기 스피치론</em>, <em>카네기 스트레스론(자기관리론)</em>은
       전 세계 수천만 부가 판매되며 지금까지도 리더들의 필독서로 자리하고 있습니다.</p>
+      <dl style="display:grid;grid-template-columns:auto 1fr;gap:7px 18px;margin:20px 0 16px;padding:16px 20px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:15px">
+        ${ABOUT_YEARS.map(([y, t]) => `<dt style="font-weight:800;color:var(--green)">${y}년</dt><dd style="margin:0">${t}</dd>`).join("\n        ")}
+      </dl>
+      <p class="sec-sub" style="margin-bottom:22px">같이 볼 글: <a href="guide-principles.html">인간관계 30가지 원칙</a> · <a href="guide-quotes.html">데일 카네기 명언</a> · <a href="guide-worry.html">걱정을 다루는 법</a> · <a href="guide-books.html">책 읽는 순서</a></p>
       <p>데일카네기 트레이닝은 오늘날 <strong>90여 개국, 30개 이상의 언어</strong>로 진행되며
       <strong>900만 명 이상</strong>의 수료생을 배출했습니다. 미국 Fortune 500대 기업 중 400개 이상이
       임직원 교육 파트너로 데일카네기를 선택하고 있습니다.</p>
@@ -969,8 +992,9 @@ ${consultSection()}`;
 
   return page({
     file: "about.html",
-    title: "데일 카네기 소개 | 인간경영 교육의 창시자와 데일카네기코리아",
-    desc: "1912년 시작된 데일카네기 트레이닝의 역사, 카네기 인간관계론, 자기개발 사이클 방법론, 그리고 1992년부터 이어온 데일카네기코리아의 교육 실적을 소개합니다.",
+    title: "데일 카네기는 누구, 생애와 인간관계론·자기관리론",
+    desc: "데일 카네기 1888~1955, 1912년 뉴욕 YMCA 첫 강좌, 인간관계론 1936년, 자기관리론 1948년, 인간관계 30가지 원칙과 명언",
+    crumbs: [{ label: "홈", href: "index.html" }, { label: "데일 카네기 소개" }],
     hero,
     body,
   });
@@ -1096,7 +1120,7 @@ function admissionHtml() {
       <div><dt>모집 절차</dt><dd>${CC.ADMISSION.apply}</dd></div>
       <div><dt>납부 방법</dt><dd>${CC.ADMISSION.pay}</dd></div>
       <div><dt>환불 규정</dt><dd><ul class="refund-list">${CC.ADMISSION.refund.map(([k, v]) => `<li><span>${k}</span> ${v}</li>`).join("")}</ul></dd></div>
-      <div><dt>문의·접수</dt><dd><a href="#consult">하단 상담 신청 양식으로 접수해 주세요 →</a></dd></div>
+      <div><dt>문의·접수</dt><dd><a href="#consult">상담 신청 남기기 →</a></dd></div>
     </dl>
   </div>
 </section>`;
@@ -1658,13 +1682,14 @@ function buildRegion(slug) {
   </div>
 </section>`;
 
-  // 개강 완료 안내는 개강일이 있는 기수면 늘 넣어 두고, 아직 개강 전이면 숨긴다 — 접속 시점에 개강일이 지나면 하단 스크립트가 연다
+  // 개강 완료 안내 — 이미 개강했으면 그대로 보이고, 개강 전이면 글을 넣지 않고 개강일부터 접속 시점에 끼워 넣는다(fromOpenDay)
   const ceoOpenIso = mainCeo ? isoDay(schedDate(mainCeo.open)) : "";
+  const pastNotice = (attr) => `<p class="past-notice"${attr}><strong>${mainCeo.gi ? mainCeo.gi + "기는 " : ""}${openLabel(mainCeo)} 개강 완료</strong> — <span class="pn-state" data-done="${PN_DONE}">${mainCeoDone ? PN_DONE : PN_RUN}</span> ${nextCeoLine}</p>`;
   const infoRows = mainCeo
     ? `<section class="section alt" id="ceo-info"${ceoOpenIso ? ` data-open="${ceoOpenIso}" data-close="${isoDay(closeDate(mainCeo))}"` : ""}>
   <div class="wrap narrow">
     <h2 class="sec-title">${r.name} 최고경영자 코스 ${mainCeo.gi ? mainCeo.gi + "기" : ""} <span class="live-recruit">${mainCeoPast ? "안내" : "모집 안내"}</span></h2>
-    ${mainCeoPast || ceoOpenIso ? `<p class="past-notice"${mainCeoPast ? "" : " hidden"}><strong>${mainCeo.gi ? mainCeo.gi + "기는 " : ""}${openLabel(mainCeo)} 개강 완료</strong> — <span class="pn-state" data-done="${PN_DONE}">${mainCeoDone ? PN_DONE : PN_RUN}</span> ${nextCeoLine}</p>` : ""}
+    ${mainCeoPast ? pastNotice("") : ceoOpenIso ? fromOpenDay(ceoOpenIso, pastNotice(" hidden")) : ""}
     <dl class="info-list">
       <div><dt>지원 대상</dt><dd>국내외 공·사기업 CEO / 기업 및 기관의 임원, 정부 및 주요기관의 공무원·기관장·단체장, 전문직 및 사회 각 분야의 오피니언 리더</dd></div>
       <div><dt>교육 장소</dt><dd>${r.venue}</dd></div>
@@ -1672,7 +1697,7 @@ function buildRegion(slug) {
       <div><dt>교 육 비</dt><dd>${fee(mainCeo.fee)}${mainCeo.fee != null ? " (1인)" : ""}${mainCeo.fee != null && mainCeo.feeEst ? `<br><span class="dd-note">${FEE_EST_NOTE}</span>` : ""}${mainCeo.includes ? `<br><span class="dd-note">포함: ${mainCeo.includes}</span>` : ""}</dd></div>
       <div><dt>접수 기간</dt><dd>교육 시작일 일주일 전까지 &nbsp;※ 조기 마감될 수 있습니다</dd></div>
       <div><dt>모집 절차</dt><dd>수강신청 → 서류심사 → 결과 개별안내 → 수강료 납부 → 등록완료 (약 1주일 소요)</dd></div>
-      <div><dt>문의·접수</dt><dd><a href="#consult">하단 상담 신청 양식으로 접수해 주세요 →</a></dd></div>
+      <div><dt>문의·접수</dt><dd><a href="#consult">상담 신청 남기기 →</a></dd></div>
     </dl>
   </div>
 </section>`
