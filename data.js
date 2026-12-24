@@ -21,21 +21,23 @@ const FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbwM_RUWCIPUWOAheg
 const PHONE = { display: "010-2635-5114", tel: "01026355114" };
 
 // ------------------------------------------------------------
-// 개강 일정 (2027 상반기) — 2026-12-16 본사 개강일정 목록(23개 과정: 개강일·요일·기간·수강료, 사장님 전달)에 맞췄다.
-//   12-09 목록(22개)과 다른 것은 둘뿐이다 — 대전 CEO 53기 03.04(목) → 03.09(화), 인천 CEO(03.16 화, 290만 원) 추가.
-//   그 앞 기준은 2026-12-02 본사 개강 예정표(24개, 개강일·요일만)였다.
+// 개강 일정 (2027 상반기) — 2026-12-24 본사 최신 개강일정 목록(25개 과정: 개강일·요일·기간·수강료, 사장님 전달)에 맞췄다.
+//   12-16 목록(23개)과 다른 것 — 대구 HIP 10기(03.03 수·목·금, 130만 원) 추가, 포항 CEO 29기 04.07(수)·290만 원(예정) → 03.04(목)·198만 원.
+//   천안아산 CEO 17기는 목록에 주수·금액이 빠져 왔고 사장님이 12주·290만 원으로 확인(12-24).
+//   목록에 없는 4개(상주 CEO 22 · 서울 DCC · 이천여주양평 CEO 52 · 구미 CEO 23)는 뺐다 — 사장님 12-24 "최신이니 최신 기준으로 없는건 빼줘".
+//   그 앞 기준은 12-16 목록(23개), 12-09 목록(22개), 2026-12-02 본사 개강 예정표(24개, 개강일·요일만)였다.
 // course: 과정 코드 / region: 지역 slug / gi: 기수
 // open이 "MM.DD" 형식이 아니면(예: "3월 중") 세부 일정 미정으로 처리됨
 // 이미 개강한 기수는 지우지 않아도 됨 — 빌드 시 오늘 날짜 기준으로 "개강 완료"로 자동 표기(페이지에서도 접속 시점 기준 재계산)
 // ※ 본사 목록에는 수료일이 없다 — close 는 같은 요일·주수로 셈한 값(8주 +49일·12주 +77일·16주 +105일, 화면에는 표기하지 않고 '종료' 상태 계산에만 사용).
 //   "대략 일정"으로 받은 것이라 바뀐 목록이 오면 이 표와 대조할 것.
-// ※ 수강료는 본사 목록의 금액이다(feeEst 없음, 12-09·12-16 두 목록이 같다).
-//   feeEst: true 는 본사 금액을 받기 전 지난 기수 금액을 넣어 둔 것 — 화면에 '(예정)'과 '지난 기수 기준, 바뀔 수 있음' 안내가 붙고
-//   구조화 데이터(Offer)에는 넣지 않는다(사장님 12-02 "같은 금액을 넣되 대략이고 변동 가능하다고 언급"). 본사 금액을 받으면 fee 를 고치고 feeEst 를 뺄 것.
-// ※ 12-02 예정표에는 있었지만 12-09·12-16 목록에는 없는 5개 — 상주 CEO 22 · 서울 DCC · 이천여주양평 CEO 52 · 포항 CEO 29 · 구미 CEO 23.
-//   아직 등록 전인지 열지 않는 것인지 몰라 그대로 두고 feeEst 도 남겼다 — 사장님 12-09 "그대로 두기".
-//   본사 목록에 다시 나오면 날짜·금액을 맞추고(feeEst 빼기), 열지 않는다는 연락이 오면 그 줄만 지운다(두 사이트 빌드·배포, site2 test-dates.js 기대 기수도 같이).
-// ※ 시흥 65·고양 55·광주하남 52·대전 53 은 2026 하반기 목록과 같은 기수 번호, 이천여주양평 52 는 하반기 53 보다 작은 번호다 — 본사 표대로 싣는다.
+// ※ 수강료는 본사 목록의 금액이다. 지금은 feeEst 가 붙은 줄이 없다.
+//   feeEst: true 는 본사 금액을 아직 받지 못한 기수 — 화면에는 금액을 적지 않고 '추후 확정'이라고만 적는다(사장님 12-24
+//   "금액 예정으로 되어 있는건 지워줄래? 미정으로 하든지 추후 정한다고"). 그 전(12-02~12-23)에는 지난 기수 금액에 '(예정)'을 붙여 적었다.
+//   구조화 데이터(Offer)에도 넣지 않는다. 본사 금액을 받으면 fee 를 고치고 feeEst 를 뺄 것.
+// ※ 본사 최신 목록에 없는 기수는 싣지 않는다(사장님 12-24). 12-09 에는 "그대로 두기"였지만 12-24 에 바뀌었다 —
+//   목록이 새로 오면 없는 줄은 지우고, 다시 나오면 그때 넣는다(두 사이트 빌드·배포, site2 test-dates.js 기대 기수도 같이).
+// ※ 시흥 65·고양 55·광주하남 52·대전 53 은 2026 하반기 목록과 같은 기수 번호다 — 본사 표대로 싣는다.
 // ------------------------------------------------------------
 const SCHEDULE = [
   { name: "대구 CEO",            course: "ceo",   region: "daegu",         gi: "89",  open: "01.11", close: "03.29", day: "월",   weeks: "12주", fee: 2900000 },
@@ -53,16 +55,18 @@ const SCHEDULE = [
   //     time·hours·quota·meal·cert·fee·commute(통학형) 는 없으면 그 줄·문장만 빠진다.
   { name: "서울 청소년",          course: "youth", region: "seoul",         gi: "",    open: "01.18", close: "01.19", day: "월·화", weeks: "2일",  fee: 770000, time: "09:00~18:00", hours: 16, commute: true, quota: 20, meal: "2일 모두 중식 제공", cert: "미국 본사 인증 공식 수료증", sibling: 10, variant: "초6~고1 대상" },
   { name: "광주 CEO",            course: "ceo",   region: "gwangju",       gi: "65",  open: "01.19", close: "04.06", day: "화",   weeks: "12주", fee: 2900000 },
-  { name: "상주 CEO",            course: "ceo",   region: "sangju",        gi: "22",  open: "01.26", close: "04.13", day: "화",   weeks: "12주", fee: 2900000, feeEst: true },
   { name: "부산 CEO",            course: "ceo",   region: "busan",         gi: "79",  open: "01.26", close: "04.13", day: "화",   weeks: "12주", fee: 2900000 },
   { name: "울산 CEO",            course: "ceo",   region: "ulsan",         gi: "66",  open: "01.28", close: "04.15", day: "목",   weeks: "12주", fee: 2750000 },
   { name: "창원 CEO",            course: "ceo",   region: "changwon",      gi: "62",  open: "02.16", close: "05.04", day: "화",   weeks: "12주", fee: 2700000 },
   { name: "광명 CEO",            course: "ceo",   region: "gwangmyeong",   gi: "58",  open: "02.17", close: "05.05", day: "수",   weeks: "12주", fee: 2900000, time: "18:00~22:00" },
   { name: "광주하남 CEO",         course: "ceo",   region: "gwangju-hanam", gi: "52",  open: "02.23", close: "05.11", day: "화",   weeks: "12주", fee: 2900000 },
-  // 서울 DCC: 12-02 예정표 '서울 DCC(일반과정)' — 기수 번호 없이 왔다
-  { name: "서울 DCC",           course: "dcc",   region: "seoul",         gi: "",    open: "02.25", close: "04.15", day: "목",   weeks: "8주",  fee: 1300000, feeEst: true },
   { name: "용인 CEO",            course: "ceo",   region: "yongin",        gi: "59",  open: "02.25", close: "05.13", day: "목",   weeks: "12주", fee: 2900000, time: "저녁" },
+  // 대구 HIP 10: 12-24 본사 목록에 '03.03 · 수,목,금 · 기간 - · 130만 원'으로 왔다 — 청소년(월,화 · 기간 -)과 같은 꼴이라 수·목·금 사흘 과정으로 읽었다(close 03.05).
+  //   ⚠ 사흘 연속이 맞는지는 본사 확인 전이다 — 다르면 close·day·weeks 를 고칠 것. 9기(2026.11)는 수요일 5주였다.
+  { name: "대구 HIP",            course: "hip",   region: "daegu",         gi: "10",  open: "03.03", close: "03.05", day: "수·목·금", weeks: "3일", fee: 1300000 },
   { name: "수원 CEO",            course: "ceo",   region: "suwon",         gi: "68",  open: "03.04", close: "05.20", day: "목",   weeks: "12주", fee: 2900000, time: "18:00~22:00" },
+  // 포항 CEO 29: 12-24 본사 목록에 다시 나왔다 — 03.04(목) · 12주 · 198만 원(12-02 예정표는 04.07 수)
+  { name: "포항 CEO",            course: "ceo",   region: "pohang",        gi: "29",  open: "03.04", close: "05.20", day: "목",   weeks: "12주", fee: 1980000 },
   { name: "전북 CEO",            course: "ceo",   region: "jeonbuk",       gi: "50",  open: "03.04", close: "06.17", day: "목",   weeks: "16주", fee: 3800000 },
   { name: "화성오산 CEO",         course: "ceo",   region: "hwaseong-osan", gi: "43",  open: "03.08", close: "05.24", day: "월",   weeks: "12주", fee: 2900000, time: "저녁" },
   { name: "대전 CEO",            course: "ceo",   region: "daejeon",       gi: "53",  open: "03.09", close: "05.25", day: "화",   weeks: "12주", fee: 2900000 },
@@ -75,10 +79,6 @@ const SCHEDULE = [
   { name: "인천 CEO",            course: "ceo",   region: "incheon",       gi: "",    open: "03.16", close: "06.01", day: "화",   weeks: "12주", fee: 2900000 },
   { name: "여수 CEO",            course: "ceo",   region: "yeosu",         gi: "5",   open: "03.18", close: "06.03", day: "목",   weeks: "12주", fee: 2750000 },
   { name: "천안아산 CEO",         course: "ceo",   region: "cheonan-asan",  gi: "17",  open: "03.30", close: "06.15", day: "화",   weeks: "12주", fee: 2900000 },
-  // 이천여주양평 52: 12-02 예정표 '3월 중 개강' — 날짜·요일 미정
-  { name: "이천여주양평 CEO",      course: "ceo",   region: "icheon",        gi: "52",  open: "3월 중", close: "", day: "",     weeks: "12주", fee: 2900000, feeEst: true },
-  { name: "포항 CEO",            course: "ceo",   region: "pohang",        gi: "29",  open: "04.07", close: "06.23", day: "수",   weeks: "12주", fee: 2900000, feeEst: true },
-  { name: "구미 CEO",            course: "ceo",   region: "gumi",          gi: "23",  open: "04.07", close: "06.23", day: "수",   weeks: "12주", fee: 2900000, feeEst: true },
 ];
 
 // ------------------------------------------------------------

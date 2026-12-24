@@ -4,7 +4,9 @@
 // ============================================================
 const fs = require("fs");
 const path = require("path");
-const { BASE_URL, YEAR_LABEL, NEXT_TERM, FORM_ENDPOINT, PHONE, SCHEDULE, REGIONS, BRANCH, COURSES, REVIEWS, ALUMNI } = require("./data.js");
+const { BASE_URL, YEAR_LABEL, NEXT_TERM, FORM_ENDPOINT, PHONE, SCHEDULE: SCHEDULE_RAW, REGIONS, BRANCH, COURSES, REVIEWS, ALUMNI } = require("./data.js");
+// 본사 금액을 아직 받지 못한 기수(data.js feeEst)는 금액을 어디에도 적지 않는다 — 읽을 때 fee 를 비워 표·문장·구조화 데이터에서 함께 빠지게 한다 (2026-12-24 사장님)
+const SCHEDULE = SCHEDULE_RAW.map((r) => (r.feeEst ? { ...r, fee: null } : r));
 const GUIDES_REF = require("./guides-reference.js");
 const GUIDES_COL = require("./guides-columns.js");
 const GUIDES_INHOUSE = require("./guides-inhouse.js"); // 조직·기업교육 문제형 칼럼 (2026-09)
@@ -17,11 +19,9 @@ const CSS_VER = Date.now().toString(36); // 빌드마다 갱신 — CSS 캐시 �
 fs.mkdirSync(OUT, { recursive: true });
 
 const fee = (v) => (v == null ? "상담 시 안내" : v.toLocaleString("ko-KR") + "원");
-// 행의 수강료 — 본사 금액을 받기 전 지난 기수 기준으로 넣은 값(data.js feeEst)은 '(예정)'을 붙인다 (2026-12-02 사장님)
-const feeOf = (r) => fee(r.fee) + (r.fee != null && r.feeEst ? " (예정)" : "");
-const FEE_EST_NOTE = "수강료는 지난 기수 기준 예정 금액으로, 본사 확정 때 바뀔 수 있습니다.";
-// 일정표 아래 안내 — 본사 금액이 정해진 기수와 섞인 표에서 모든 금액이 예정으로 읽히지 않게 '(예정)'이 붙은 줄만 가리킨다 (2026-12-09)
-const FEE_EST_TABLE_NOTE = "‘(예정)’이 붙은 수강료는 지난 기수 기준 금액으로, 본사 확정 때 바뀔 수 있습니다.";
+// 행의 수강료 — 본사 금액을 받기 전인 기수(data.js feeEst)는 금액 대신 '추후 확정'이라고만 적는다
+//   (2026-12-24 사장님 "금액 예정으로 되어 있는건 지워줄래? 미정으로 하든지 추후 정한다고". 12-02~12-23 에는 지난 기수 금액에 '(예정)'을 붙여 적었다)
+const feeOf = (r) => (r.feeEst ? "추후 확정" : fee(r.fee));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // ------------------------------------------------------------
@@ -130,7 +130,7 @@ function youthAdmissionHtml({ alt = false, id = "admission", region = null } = {
           ${x.commute ? `<div><dt>방 식</dt><dd>강의장에 모여 듣는 통학형 과정 · 숙박은 없습니다</dd></div>` : ""}
           <div><dt>대 상</dt><dd>${COURSES.youth.target}${x.quota ? ` · 정원 ${x.quota}명, 정원이 차면 접수를 마감합니다` : ""}</dd></div>
           <div><dt>장 소</dt><dd>${r.name} · ${r.venue}</dd></div>
-          <div><dt>수강료</dt><dd>${x.fee != null ? feeMan(x.fee) : fee(x.fee)}${x.fee != null && x.sibling ? ` · 형제·자매가 함께 등록하면 ${x.sibling}% 할인(다른 할인과 중복되지 않습니다)` : ""}</dd></div>
+          <div><dt>수강료</dt><dd>${x.fee != null ? feeMan(x.fee) : feeOf(x)}${x.fee != null && x.sibling ? ` · 형제·자매가 함께 등록하면 ${x.sibling}% 할인(다른 할인과 중복되지 않습니다)` : ""}</dd></div>
           ${x.meal ? `<div><dt>식 사</dt><dd>${x.meal}</dd></div>` : ""}
           ${x.cert ? `<div><dt>수 료</dt><dd>${x.cert} 발급 · 마지막 모듈의 비전 발표까지 마친 학생에게 드립니다</dd></div>` : ""}
           <div><dt>문의·접수</dt><dd><a href="#consult">상담 신청 양식으로 접수해 주세요 →</a></dd></div>
@@ -164,7 +164,10 @@ const fromOpenDay = (openIso, html) =>
 //   EDITED: 본문을 실제로 고친 페이지는 고친 날을 적는다 — 시드 날짜보다 늦을 때만 쓰인다(2026-12-16)
 //   글의 뜻이 달라진 페이지만 적는다. 낱말이나 단추 글자만 바뀐 페이지는 넣지 않는다(2026-12-22 점검 155번 — 12-16 에 일정 줄이 크게 바뀐 홈·사전 안내가 빠져 있었다)
 const EDIT_1222 = "2026-12-22"; // 12-22 점검 수정을 배포한 날
-const EDITED = { "ceo.html": "2026-12-16", "dcc.html": "2026-12-16", "daejeon.html": "2026-12-16", "index.html": "2026-12-16", "next-term.html": "2026-12-16", "about.html": EDIT_1222 };
+// 12-24 본사 최신 목록 반영(대구 HIP 10기 추가, 포항 29기 날짜·금액, 목록에 없는 상주·서울 DCC·이천여주양평·구미 빼기)으로 일정이 바뀐 장
+const EDIT_1224 = "2026-12-24";
+const EDITED = { "ceo.html": EDIT_1224, "dcc.html": EDIT_1224, "hip.html": EDIT_1224, "daejeon.html": "2026-12-16", "index.html": EDIT_1224, "next-term.html": "2026-12-16", "about.html": EDIT_1222,
+  "pohang.html": EDIT_1224, "daegu.html": EDIT_1224, "seoul.html": EDIT_1224, "sangju.html": EDIT_1224, "icheon.html": EDIT_1224, "gumi.html": EDIT_1224 };
 //   BORN: 나중에 새로 만든 페이지는 처음 올린 날이 공개일이다 — 시드로 뽑은 2026년 여름 날짜를 쓰지 않는다 (2026-12-16 인천)
 const BORN = [[/^incheon[.-]/, "2026-12-16"]];
 const bornOn = (file) => (BORN.find(([re]) => re.test(file)) || [])[1] || "";
@@ -545,7 +548,7 @@ function scheduleTable(rows, { linkRegion = true, label = "개강 일정표" } =
     <thead><tr><th>과정</th><th>상태</th><th>기수</th><th>개강</th><th>요일</th><th>기간</th><th>수강료</th></tr></thead>
     <tbody>${tr}</tbody>
   </table></div>
-  <p class="table-note sched-note"${hasPast ? "" : " hidden"}>${note}</p>${rows.some((r) => r.feeEst && r.fee != null) ? `\n  <p class="table-note">${FEE_EST_TABLE_NOTE}</p>` : ""}`;
+  <p class="table-note sched-note"${hasPast ? "" : " hidden"}>${note}</p>`;
 }
 
 // ------------------------------------------------------------
@@ -1694,7 +1697,7 @@ function buildRegion(slug) {
       <div><dt>지원 대상</dt><dd>국내외 공·사기업 CEO / 기업 및 기관의 임원, 정부 및 주요기관의 공무원·기관장·단체장, 전문직 및 사회 각 분야의 오피니언 리더</dd></div>
       <div><dt>교육 장소</dt><dd>${r.venue}</dd></div>
       <div><dt>교육 일정</dt><dd>${openYear(mainCeo)}년 ${mainCeo.open} 개강${hasOpenDate(mainCeo) ? "" : " 예정"}${mainCeo.day ? ` · 매주 ${mainCeo.day}요일` : " · 요일은 상담 시 안내"}${mainCeo.time ? " " + mainCeo.time : ""} (${mainCeo.weeks} 과정)</dd></div>
-      <div><dt>교 육 비</dt><dd>${fee(mainCeo.fee)}${mainCeo.fee != null ? " (1인)" : ""}${mainCeo.fee != null && mainCeo.feeEst ? `<br><span class="dd-note">${FEE_EST_NOTE}</span>` : ""}${mainCeo.includes ? `<br><span class="dd-note">포함: ${mainCeo.includes}</span>` : ""}</dd></div>
+      <div><dt>교 육 비</dt><dd>${feeOf(mainCeo)}${mainCeo.fee != null ? " (1인)" : ""}${mainCeo.includes ? `<br><span class="dd-note">포함: ${mainCeo.includes}</span>` : ""}</dd></div>
       <div><dt>접수 기간</dt><dd>교육 시작일 일주일 전까지 &nbsp;※ 조기 마감될 수 있습니다</dd></div>
       <div><dt>모집 절차</dt><dd>수강신청 → 서류심사 → 결과 개별안내 → 수강료 납부 → 등록완료 (약 1주일 소요)</dd></div>
       <div><dt>문의·접수</dt><dd><a href="#consult">상담 신청 남기기 →</a></dd></div>
