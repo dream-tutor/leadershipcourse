@@ -487,7 +487,7 @@ function footer(dateLabel = "") {
         <div class="footer-regions">${regionLinks}</div>
       </div>
     </div>
-    <p class="footer-fine">데일카네기 공개과정 안내 페이지 · 과정 일정과 수강료는 사정에 따라 변경될 수 있습니다. 문의는 상담 신청 양식을 이용해 주세요.<span class="footer-note">광고전화는 정중히 사절합니다.</span>${dateLabel ? `<span class="footer-date">정보 업데이트 ${dateLabel}</span>` : ""}</p>
+    <p class="footer-fine">데일카네기 공개과정 안내 페이지 · 과정 일정과 수강료는 사정에 따라 변경될 수 있습니다. 문의는 상담 신청 양식을 이용해 주세요.<span class="footer-note">광고전화는 정중히 사절합니다. <span class="footer-indep">데일카네기코리아 공식 홈페이지가 아닌 <span>파트너 운영 페이지입니다.</span></span></span>${dateLabel ? `<span class="footer-date">정보 업데이트 ${dateLabel}</span>` : ""}</p>
   </div>
 </footer>`;
 }
@@ -2506,6 +2506,12 @@ tr.st-past .td-name a,tr.st-done .td-name a{color:var(--muted)}
 @media(max-width:640px){.prep-bar .pb-lead{display:none}.prep-bar{font-size:13px}.prep-bar .pb-go{margin-left:6px}}
 .footer-fine{margin-top:34px;padding-top:18px;border-top:1px solid rgba(255,255,255,.1);color:#71837a;font-size:12.5px}
 .footer-date,.footer-note{display:block;margin-top:6px}
+/* 공식 홈페이지 오인 방지 안내(브랜드가이드, 2026-12-24) — 전 페이지 푸터 맨 아래 글줄, '광고전화는…' 문장 바로 뒤(.footer-indep). 지우지 말 것. 글씨는 맨 아래 글줄 그대로다 */
+.footer-indep span{white-space:nowrap} /* 좁은 화면에서 뒷부분이 중간에 끊기지 않게 통째로 내린다 */
+/* 이 안내로 맨 아래 둘째 줄이 길어져, 태블릿 폭(761px~800px대)에서는 줄 끝이 우하단 플로팅 버튼 밑으로 들어간다(실측).
+   900px 이하에서는 모바일 구간과 같은 아래 여백으로 피한다. 760px 이하는 아래 모바일 구간이 같은 값을 다시 준다
+   (min-width:761px 로 끊으면 760.x px 같은 소수 폭이 두 구간 사이로 빠진다) */
+@media(max-width:900px){.site-footer{padding-bottom:76px}}
 /* 복사 방지(전역 user-select:none·이미지 끌기 막기, 우클릭·F12·드래그·선택 막는 스크립트)는 2026-09-29 해제 —
    과외 4곳(09-15)과 같은 처리. 손님이 일정·연락처를 복사하지 못하는 부작용 때문. 다시 넣지 말 것 */
 /* ============================================================
