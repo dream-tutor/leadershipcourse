@@ -5,11 +5,17 @@
 
 // 사이트가 올라갈 도메인 (sitemap/og 태그용)
 const BASE_URL = "https://leadershipcourse.co.kr";
-const YEAR_LABEL = "2027 상반기";
-// 이미 개강한 기수의 다음 모집 시기 (2026-10-15 — CEO 과정 문의가 많은데 올해 기수는 대부분 개강해서
-//   "내년 상반기 예정, 지금 문의 주시면 확정 시 안내" 안내문을 단다). 내년 일정이 나오면 SCHEDULE과 함께 바꿀 것
-const NEXT_TERM = "2027년 하반기";
-// (2026-12-02 2027 상반기 일정을 넣으며 YEAR_LABEL 2026 하반기 → 2027 상반기, NEXT_TERM 2027년 상반기 → 2027년 하반기)
+// 일정표(SCHEDULE)가 다루는 해. 개강일 "MM.DD"는 이 해의 날짜로 읽는다(../site2/lib-dates.js).
+//   해를 넘겨 여는 기수가 섞이면 그 줄에 year: 2028 처럼 따로 적는다
+const SCHEDULE_YEAR = 2027;
+// 화면에 쓰는 일정 이름 — "2027년 개강 일정"처럼 뒤에 낱말이 붙는다
+const YEAR_LABEL = "2027년";
+// 일정표의 기수가 거의 다 개강했을 때(연말) 앞세우는 다음 일정의 이름 — 사전 안내 띠·사전 안내 페이지가 쓴다.
+//   다음 해 일정은 아직 정해지지 않았으므로 '예정되어 있다'고 단정하는 문장에는 쓰지 않는다.
+//   다음 해 일정표를 넣을 때 SCHEDULE·SCHEDULE_YEAR·YEAR_LABEL 과 함께 바꿀 것
+const NEXT_TERM = "2028년";
+// 상담 폼 '문의 과정'의 사전 안내 선택지 — 두 사이트가 같은 글자를 쓴다(같은 시트에 쌓인다)
+const NEXT_OPTION = "다음 기수 사전 안내";
 
 // 상담 신청 접수 GAS 웹앱 URL — gas-form.gs를 script.google.com에 배포 후 /exec 주소를 붙여넣을 것
 // 비어 있으면 빌드 시 경고가 출력되고, 폼은 데모 모드(시트 기록 없이 완료 화면)로 동작
@@ -21,63 +27,99 @@ const FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbwM_RUWCIPUWOAheg
 const PHONE = { display: "010-2635-5114", tel: "01026355114" };
 
 // ------------------------------------------------------------
-// 개강 일정 (2027 상반기) — 2026-12-24 본사 최신 개강일정 목록(25개 과정: 개강일·요일·기간·수강료)에 맞췄다.
-//   12-16 목록(23개)과 다른 것 — 대구 HIP 10기(03.03 수·목·금, 130만 원) 추가, 포항 CEO 29기 04.07(수)·290만 원(예정) → 03.04(목)·198만 원.
-//   천안아산 CEO 17기는 목록에 주수·금액이 빠져 있어 12주·290만 원으로 적는다.
-//   목록에 없는 4개(상주 CEO 22 · 서울 DCC · 이천여주양평 CEO 52 · 구미 CEO 23)는 뺐다.
-//   그 앞 기준은 12-16 목록(23개), 12-09 목록(22개), 2026-12-02 본사 개강 예정표(24개, 개강일·요일만)였다.
+// 개강 일정 (2027년 연간) — 개강일순으로 적는다
 // course: 과정 코드 / region: 지역 slug / gi: 기수
-// open이 "MM.DD" 형식이 아니면(예: "3월 중") 세부 일정 미정으로 처리됨
-// 이미 개강한 기수는 지우지 않아도 됨 — 빌드 시 오늘 날짜 기준으로 "개강 완료"로 자동 표기(페이지에서도 접속 시점 기준 재계산)
-// ※ 본사 목록에는 수료일이 없다 — close 는 같은 요일·주수로 셈한 값(8주 +49일·12주 +77일·16주 +105일, 화면에는 표기하지 않고 '종료' 상태 계산에만 사용).
-//   "대략 일정"으로 받은 것이라 바뀐 목록이 오면 이 표와 대조할 것.
-// ※ 수강료는 본사 목록의 금액이다. 지금은 feeEst 가 붙은 줄이 없다.
-//   feeEst: true 는 본사 금액을 아직 받지 못한 기수 — 화면에는 금액을 적지 않고 '추후 확정'이라고만 적는다. 그 전(12-02~12-23)에는 지난 기수 금액에 '(예정)'을 붙여 적었다.
-//   구조화 데이터(Offer)에도 넣지 않는다. 본사 금액을 받으면 fee 를 고치고 feeEst 를 뺄 것.
-// ※ 본사 최신 목록에 없는 기수는 싣지 않는다. 12-09 에는 "그대로 두기"였지만 12-24 에 바뀌었다 —
-//   목록이 새로 오면 없는 줄은 지우고, 다시 나오면 그때 넣는다(두 사이트 빌드·배포, site2 test-dates.js 기대 기수도 같이).
-// ※ 시흥 65·고양 55·광주하남 52·대전 53 은 2026 하반기 목록과 같은 기수 번호다 — 본사 표대로 싣는다.
+// open 은 "MM.DD" 이고 연도는 위의 SCHEDULE_YEAR 다.
+//   "3월 중"처럼 달만 정해진 기수는 일정 문의로 표시되고, 그 달이 지나면 개강한 것으로 처리된다 — 날짜가 정해지면 바로 채울 것
+// close 는 화면에 표기하지 않는다('종료' 상태 계산에만 사용). 개강일보다 앞선 날짜는 이듬해로 읽는다
+// weeks·day 가 비어 있으면 기간·요일을 적지 않는다
+// feeEst: true 는 수강료가 아직 정해지지 않은 기수 — 금액 대신 '추후 확정'이라고만 적고 구조화 데이터(Offer)에도 넣지 않는다
+// track: 같은 과정 코드 안에서 기수를 따로 세는 갈래(차세대 경영자 과정). 같은 지역의 다음 기수를 찾을 때 구분한다
+// 개강이 많이 남은 기수는 빌드와 페이지 스크립트가 '예정'으로 표시한다 — 기준 일수는 ../site2/lib-dates.js 의 PLAN_DAYS
+// 이미 개강한 기수는 지우지 않아도 된다 — 빌드·접속 시점 기준으로 '개강 완료'로 바뀐다
+// 일정이 바뀌면 이 표를 고치고 두 사이트를 다시 빌드한다(site2 test-dates.js 의 기대값도 같이 볼 것)
 // ------------------------------------------------------------
 const SCHEDULE = [
-  { name: "대구 CEO",            course: "ceo",   region: "daegu",         gi: "89",  open: "01.11", close: "03.29", day: "월",   weeks: "12주", fee: 2900000 },
-  { name: "서울 CEO",            course: "ceo",   region: "seoul",         gi: "104", open: "01.12", close: "03.30", day: "화",   weeks: "12주", fee: 4000000, time: "17:00~21:00", includes: "美 데일카네기 인증 수료증 · 교육/훈련비 일체 · 미국 인증 트레이너 강의 & 경영(자) 코칭 · 저녁 만찬(석식) · 워크숍 세미나(1박 2일) · 시스템 다이어리 (부가세 포함)" },
-  { name: "전북 차세대 경영자",    course: "ceo",   region: "jeonbuk",       gi: "12",  open: "01.12", close: "04.27", day: "화",   weeks: "16주", fee: 3800000, variant: "차세대 경영자 과정" },
-  // 서울 청소년: 2027.01.18(월)~01.19(화) 확정 — 2026-12-09 본사 목록과 새 모집 안내(포스터 2장). 처음 일정은 12.28~12.29 였다(12-02 조정).
-  //   12-09 안내에서 새로 확인된 것: 이름이 '2027 겨울방학', 오프라인 통학형(숙박 없음), 하루 8시간씩 총 16시간. 나머지 조건은 11-17 안내문 그대로
-  // 2026-11-17 본사 안내문 '카네기 청소년 리더십 과정 안내문'(1면 홍보·지사장용 4면)으로 확정:
-  //   09:00~18:00 · 2일 총 16시간 · 반 정원 20명(선착순 마감) · 데일카네기코리아 본원 강의장 · 수강료 77만 원 ·
-  //   2일 모두 중식 제공 · 미국 본사 인증 공식 수료증 발급. hours·quota·meal·cert·commute 는 두 사이트의 청소년 모집 안내 칸이 읽는다
-  //   (site build.js youthAdmissionHtml(), site2 build.js youthAdmission()). 문장은 사이트마다 따로 쓴다 — 안내문 문장을 그대로 옮기지 말 것.
-  //   ⚠ '정원 마감' 표시는 아직 없다 — 정원이 찼다는 연락을 받으면 그때 두 사이트 모집 안내와 광고 소재를 같이 고친다.
-  //   sibling: 형제·자매가 함께 등록할 때 할인율(%) — 2026-11-23 본사 모집 공지. 다른 할인과 중복 안 됨. 임직원 자녀 할인은 내부 혜택이라 싣지 않는다.
-  //   ⚠ 다음 방학 기수를 넣을 때도 open·close·day('월·화' 꼴)·weeks('2일' 꼴)는 꼭 채운다 — 두 사이트의 날짜 문장(youthDates·youthDatesLong)이 이 값을 그대로 읽는다.
-  //     time·hours·quota·meal·cert·fee·commute(통학형) 는 없으면 그 줄·문장만 빠진다.
-  { name: "서울 청소년",          course: "youth", region: "seoul",         gi: "",    open: "01.18", close: "01.19", day: "월·화", weeks: "2일",  fee: 770000, time: "09:00~18:00", hours: 16, commute: true, quota: 20, meal: "2일 모두 중식 제공", cert: "미국 본사 인증 공식 수료증", sibling: 10, variant: "초6~고1 대상" },
-  { name: "광주 CEO",            course: "ceo",   region: "gwangju",       gi: "65",  open: "01.19", close: "04.06", day: "화",   weeks: "12주", fee: 2900000 },
-  { name: "부산 CEO",            course: "ceo",   region: "busan",         gi: "79",  open: "01.26", close: "04.13", day: "화",   weeks: "12주", fee: 2900000 },
-  { name: "울산 CEO",            course: "ceo",   region: "ulsan",         gi: "66",  open: "01.28", close: "04.15", day: "목",   weeks: "12주", fee: 2750000 },
-  { name: "창원 CEO",            course: "ceo",   region: "changwon",      gi: "62",  open: "02.16", close: "05.04", day: "화",   weeks: "12주", fee: 2700000 },
-  { name: "광명 CEO",            course: "ceo",   region: "gwangmyeong",   gi: "58",  open: "02.17", close: "05.05", day: "수",   weeks: "12주", fee: 2900000, time: "18:00~22:00" },
-  { name: "광주하남 CEO",         course: "ceo",   region: "gwangju-hanam", gi: "52",  open: "02.23", close: "05.11", day: "화",   weeks: "12주", fee: 2900000 },
-  { name: "용인 CEO",            course: "ceo",   region: "yongin",        gi: "59",  open: "02.25", close: "05.13", day: "목",   weeks: "12주", fee: 2900000, time: "저녁" },
-  // 대구 HIP 10: 12-24 본사 목록에 '03.03 · 수,목,금 · 기간 - · 130만 원'으로 왔다 — 청소년(월,화 · 기간 -)과 같은 꼴이라 수·목·금 사흘 과정으로 읽었다(close 03.05).
-  //   ⚠ 사흘 연속이 맞는지는 본사 확인 전이다 — 다르면 close·day·weeks 를 고칠 것. 9기(2026.11)는 수요일 5주였다.
-  { name: "대구 HIP",            course: "hip",   region: "daegu",         gi: "10",  open: "03.03", close: "03.05", day: "수·목·금", weeks: "3일", fee: 1300000 },
-  { name: "수원 CEO",            course: "ceo",   region: "suwon",         gi: "68",  open: "03.04", close: "05.20", day: "목",   weeks: "12주", fee: 2900000, time: "18:00~22:00" },
-  // 포항 CEO 29: 12-24 본사 목록에 다시 나왔다 — 03.04(목) · 12주 · 198만 원(12-02 예정표는 04.07 수)
-  { name: "포항 CEO",            course: "ceo",   region: "pohang",        gi: "29",  open: "03.04", close: "05.20", day: "목",   weeks: "12주", fee: 1980000 },
-  { name: "전북 CEO",            course: "ceo",   region: "jeonbuk",       gi: "50",  open: "03.04", close: "06.17", day: "목",   weeks: "16주", fee: 3800000 },
-  { name: "화성오산 CEO",         course: "ceo",   region: "hwaseong-osan", gi: "43",  open: "03.08", close: "05.24", day: "월",   weeks: "12주", fee: 2900000, time: "저녁" },
-  { name: "대전 CEO",            course: "ceo",   region: "daejeon",       gi: "53",  open: "03.09", close: "05.25", day: "화",   weeks: "12주", fee: 2900000 },
-  { name: "부산 DCC",           course: "dcc",   region: "busan",         gi: "116", open: "03.10", close: "04.28", day: "수",   weeks: "8주",  fee: 1300000 },
-  { name: "시흥 CEO",            course: "ceo",   region: "siheung",       gi: "65",  open: "03.11", close: "05.27", day: "목",   weeks: "12주", fee: 2900000, time: "저녁" },
-  { name: "서울 차세대 경영자",    course: "ceo",   region: "seoul",         gi: "2",   open: "03.11", close: "05.27", day: "목",   weeks: "12주", fee: 3600000, variant: "차세대 경영자 과정" },
-  { name: "고양 CEO",            course: "ceo",   region: "goyang",        gi: "55",  open: "03.15", close: "05.31", day: "월",   weeks: "12주", fee: 2900000, time: "저녁" },
-  { name: "진주 CEO",            course: "ceo",   region: "jinju",         gi: "76",  open: "03.15", close: "05.31", day: "월",   weeks: "12주", fee: 2700000 },
-  // 인천 CEO: 12-16 본사 목록에 기수 번호 없이 왔다 — 전에도 최고경영자 코스가 열렸던 지역이라 '신규·첫 기수'라고 쓰지 않는다
-  { name: "인천 CEO",            course: "ceo",   region: "incheon",       gi: "",    open: "03.16", close: "06.01", day: "화",   weeks: "12주", fee: 2900000 },
-  { name: "여수 CEO",            course: "ceo",   region: "yeosu",         gi: "5",   open: "03.18", close: "06.03", day: "목",   weeks: "12주", fee: 2750000 },
-  { name: "천안아산 CEO",         course: "ceo",   region: "cheonan-asan",  gi: "17",  open: "03.30", close: "06.15", day: "화",   weeks: "12주", fee: 2900000 },
+  { name: "대구 CEO",             course: "ceo",   region: "daegu",         gi: "89",  open: "01.11", close: "04.12", day: "월",        weeks: "12주", fee: 2900000 },
+  { name: "서울 CEO",             course: "ceo",   region: "seoul",         gi: "104", open: "01.12", close: "04.13", day: "화",        weeks: "12주", fee: 4000000, time: "17:00~21:00", includes: "美 데일카네기 인증 수료증 · 교육/훈련비 일체 · 미국 인증 트레이너 강의 & 경영(자) 코칭 · 저녁 만찬(석식) · 워크숍 세미나(1박 2일) · 시스템 다이어리 (부가세 포함)" },
+  { name: "전북 차세대 경영자",   course: "ceo",   region: "jeonbuk",       gi: "12",  open: "01.12", close: "05.04", day: "화",        weeks: "20주", fee: 3800000, variant: "차세대 경영자 과정", track: "nextgen" },
+  // 청소년 과정: time·hours·quota·meal·cert·commute(통학형)·sibling(형제·자매 동반 등록 할인율 %)은 두 사이트의 모집 안내 칸이 읽는다.
+  //   이 칸들이 있는 기수만 모집 요강(시간·정원·장소 등)을 싣고, 없는 기수는 날짜·수강료만 '예정'으로 안내한다.
+  //   open·close·day('월·화' 꼴)·weeks('2일' 꼴)는 꼭 채운다 — 날짜 문장이 이 값을 그대로 읽는다.
+  { name: "서울 청소년",          course: "youth", region: "seoul",         gi: "",    open: "01.18", close: "01.19", day: "월·화",     weeks: "2일", fee: 770000, time: "09:00~18:00", hours: 16, commute: true, quota: 20, meal: "2일 모두 중식 제공", cert: "미국 본사 인증 공식 수료증", sibling: 10, variant: "초6~고1 대상" },
+  { name: "광주 CEO",             course: "ceo",   region: "gwangju",       gi: "65",  open: "01.19", close: "04.13", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "부산 CEO",             course: "ceo",   region: "busan",         gi: "79",  open: "01.26", close: "04.20", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "울산 CEO",             course: "ceo",   region: "ulsan",         gi: "66",  open: "01.28", close: "04.22", day: "목",        weeks: "12주", fee: 2750000 },
+  { name: "창원 CEO",             course: "ceo",   region: "changwon",      gi: "62",  open: "02.16", close: "05.04", day: "화",        weeks: "12주", fee: 2700000 },
+  { name: "광명 CEO",             course: "ceo",   region: "gwangmyeong",   gi: "58",  open: "02.17", close: "05.12", day: "수",        weeks: "12주", fee: 2900000, time: "18:00~22:00" },
+  { name: "광주하남 CEO",         course: "ceo",   region: "gwangju-hanam", gi: "52",  open: "02.23", close: "05.11", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "상주 CEO",             course: "ceo",   region: "sangju",        gi: "22",  open: "02.23", close: "04.20", day: "화",        weeks: "12주", fee: 1550000 },
+  { name: "서울 DCC",             course: "dcc",   region: "seoul",         gi: "",    open: "02.25", close: "04.15", day: "목",        weeks: "8주", fee: 1300000 },
+  { name: "용인 CEO",             course: "ceo",   region: "yongin",        gi: "59",  open: "02.25", close: "05.20", day: "목",        weeks: "12주", fee: 2900000, time: "저녁" },
+  { name: "대구 HIP",             course: "hip",   region: "daegu",         gi: "10",  open: "03.03", close: "03.31", day: "수",        weeks: "5주", fee: 1300000 },
+  { name: "수원 CEO",             course: "ceo",   region: "suwon",         gi: "68",  open: "03.04", close: "06.03", day: "목",        weeks: "12주", fee: 2900000, time: "18:00~22:00" },
+  { name: "포항 CEO",             course: "ceo",   region: "pohang",        gi: "29",  open: "03.04", close: "05.27", day: "목",        weeks: "12주", fee: 1980000 },
+  { name: "전북 CEO",             course: "ceo",   region: "jeonbuk",       gi: "50",  open: "03.04", close: "07.01", day: "목",        weeks: "20주", fee: 3800000 },
+  { name: "화성오산 CEO",         course: "ceo",   region: "hwaseong-osan", gi: "43",  open: "03.08", close: "05.31", day: "월",        weeks: "12주", fee: 2900000, time: "저녁" },
+  { name: "대전 CEO",             course: "ceo",   region: "daejeon",       gi: "53",  open: "03.09", close: "05.25", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "부산 DCC",             course: "dcc",   region: "busan",         gi: "116", open: "03.10", close: "04.28", day: "수",        weeks: "8주", fee: 1300000 },
+  { name: "서울 CEO",             course: "ceo",   region: "seoul",         gi: "105", open: "03.11", close: "06.03", day: "목",        weeks: "12주", fee: 4000000 },
+  { name: "시흥 CEO",             course: "ceo",   region: "siheung",       gi: "65",  open: "03.11", close: "06.10", day: "목",        weeks: "12주", fee: 2900000, time: "저녁" },
+  { name: "고양 CEO",             course: "ceo",   region: "goyang",        gi: "55",  open: "03.15", close: "06.14", day: "월",        weeks: "12주", fee: 2900000, time: "저녁" },
+  { name: "진주 CEO",             course: "ceo",   region: "jinju",         gi: "76",  open: "03.15", close: "06.07", day: "월",        weeks: "12주", fee: 2700000 },
+  { name: "인천 CEO",             course: "ceo",   region: "incheon",       gi: "",    open: "03.17", close: "06.02", day: "수",        weeks: "12주", fee: 2900000 },
+  { name: "여수 CEO",             course: "ceo",   region: "yeosu",         gi: "5",   open: "03.18", close: "06.10", day: "목",        weeks: "12주", fee: 2750000 },
+  { name: "천안아산 CEO",         course: "ceo",   region: "cheonan-asan",  gi: "17",  open: "03.30", close: "06.15", day: "화",        weeks: "12주", fee: 2600000 },
+  // 개강일이 달만 정해진 기수 — 날짜가 정해지면 open·close·day 를 채운다
+  { name: "이천여주양평 CEO",     course: "ceo",   region: "icheon",        gi: "52",  open: "3월 중", close: "",      day: "",          weeks: "12주", fee: 2900000 },
+  { name: "서울 LTR",             course: "ltm",   region: "seoul",         gi: "",    open: "04.07", close: "05.26", day: "수",        weeks: "7주", fee: 1500000 },
+  { name: "구미 CEO",             course: "ceo",   region: "gumi",          gi: "23",  open: "04.07", close: "06.30", day: "수",        weeks: "12주", fee: null, feeEst: true },
+  { name: "서울 DYLP",            course: "dylp",  region: "seoul",         gi: "",    open: "04.08", close: "04.09", day: "목·금",     weeks: "2일", fee: 990000 },
+  { name: "대구 CEO",             course: "ceo",   region: "daegu",         gi: "90",  open: "05.10", close: "07.26", day: "월",        weeks: "12주", fee: 2900000 },
+  { name: "서울 CEO",             course: "ceo",   region: "seoul",         gi: "106", open: "05.11", close: "08.03", day: "화",        weeks: "12주", fee: 4000000 },
+  { name: "전북 차세대 경영자",   course: "ceo",   region: "jeonbuk",       gi: "13",  open: "05.11", close: "08.31", day: "화",        weeks: "20주", fee: 3800000, variant: "차세대 경영자 과정", track: "nextgen" },
+  { name: "광주 CEO",             course: "ceo",   region: "gwangju",       gi: "66",  open: "05.17", close: "08.09", day: "월",        weeks: "12주", fee: 2900000 },
+  { name: "부산 HIP",             course: "hip",   region: "busan",         gi: "",    open: "05.19", close: "06.09", day: "수",        weeks: "4주", fee: 1500000 },
+  { name: "서울 HIP",             course: "hip",   region: "seoul",         gi: "",    open: "05.20", close: "05.21", day: "목·금",     weeks: "2일", fee: 1500000 },
+  { name: "대구 DCC",             course: "dcc",   region: "daegu",         gi: "",    open: "05.25", close: "07.13", day: "화",        weeks: "8주", fee: 1300000 },
+  { name: "부산 CEO",             course: "ceo",   region: "busan",         gi: "80",  open: "05.25", close: "08.17", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "울산 CEO",             course: "ceo",   region: "ulsan",         gi: "67",  open: "05.27", close: "08.26", day: "목",        weeks: "12주", fee: 2750000 },
+  // 기간·요일이 정해지지 않은 기수 — weeks·day 를 비워 둔다
+  { name: "포항 HIP",             course: "hip",   region: "pohang",        gi: "2",   open: "06.01", close: "07.08", day: "",          weeks: "",    fee: 1300000 },
+  { name: "서울 DCC",             course: "dcc",   region: "seoul",         gi: "",    open: "06.02", close: "07.21", day: "수",        weeks: "8주", fee: 1500000 },
+  { name: "울산 HIP",             course: "hip",   region: "ulsan",         gi: "",    open: "06.23", close: "07.14", day: "수",        weeks: "4주", fee: 1500000 },
+  { name: "진주 CEO",             course: "ceo",   region: "jinju",         gi: "77",  open: "07.05", close: "09.27", day: "월",        weeks: "12주", fee: 2700000 },
+  { name: "서울 DYLP",            course: "dylp",  region: "seoul",         gi: "",    open: "07.08", close: "07.09", day: "목·금",     weeks: "2일", fee: 990000 },
+  { name: "서울 청소년",          course: "youth", region: "seoul",         gi: "28",  open: "07.23", close: "07.25", day: "금·토·일",  weeks: "3일", fee: 990000 },
+  { name: "군산 CEO",             course: "ceo",   region: "gunsan",        gi: "1",   open: "08.05", close: "11.04", day: "목",        weeks: "15주", fee: 3800000 },
+  { name: "창원 CEO",             course: "ceo",   region: "changwon",      gi: "63",  open: "08.10", close: "11.02", day: "화",        weeks: "12주", fee: 2700000 },
+  { name: "대구 TLA",             course: "tla",   region: "daegu",         gi: "5",   open: "08.18", close: "09.29", day: "수",        weeks: "5주", fee: 1300000 },
+  { name: "여수 CEO",             course: "ceo",   region: "yeosu",         gi: "6",   open: "08.19", close: "11.11", day: "목",        weeks: "12주", fee: 2750000 },
+  { name: "대구 CEO",             course: "ceo",   region: "daegu",         gi: "91",  open: "08.30", close: "12.06", day: "월",        weeks: "12주", fee: 2900000 },
+  { name: "파주 CEO",             course: "ceo",   region: "paju",          gi: "28",  open: "09.01", close: "12.01", day: "수",        weeks: "12주", fee: 2900000 },
+  { name: "서울 DCC",             course: "dcc",   region: "seoul",         gi: "",    open: "09.02", close: "10.21", day: "목",        weeks: "8주", fee: 1500000 },
+  { name: "수원 CEO",             course: "ceo",   region: "suwon",         gi: "69",  open: "09.02", close: "11.25", day: "목",        weeks: "12주", fee: 2900000 },
+  { name: "포항 CEO",             course: "ceo",   region: "pohang",        gi: "30",  open: "09.02", close: "11.25", day: "목",        weeks: "12주", fee: 1980000 },
+  { name: "고양 CEO",             course: "ceo",   region: "goyang",        gi: "56",  open: "09.06", close: "12.20", day: "월",        weeks: "12주", fee: 2900000 },
+  { name: "의정부양주포천 CEO",   course: "ceo",   region: "uijeongbu",     gi: "29",  open: "09.07", close: "12.07", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "천안아산 CEO",         course: "ceo",   region: "cheonan-asan",  gi: "18",  open: "09.07", close: "11.30", day: "화",        weeks: "12주", fee: 2600000 },
+  { name: "시흥 CEO",             course: "ceo",   region: "siheung",       gi: "66",  open: "09.09", close: "12.09", day: "목",        weeks: "12주", fee: 2900000 },
+  { name: "화성오산 CEO",         course: "ceo",   region: "hwaseong-osan", gi: "44",  open: "09.20", close: "12.06", day: "월",        weeks: "12주", fee: 2900000 },
+  { name: "서울 CEO",             course: "ceo",   region: "seoul",         gi: "107", open: "09.21", close: "12.14", day: "화",        weeks: "12주", fee: 4000000 },
+  { name: "광명 CEO",             course: "ceo",   region: "gwangmyeong",   gi: "59",  open: "09.22", close: "12.08", day: "수",        weeks: "12주", fee: 2900000 },
+  { name: "광주하남 CEO",         course: "ceo",   region: "gwangju-hanam", gi: "53",  open: "09.28", close: "12.14", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "부산 CEO",             course: "ceo",   region: "busan",         gi: "81",  open: "09.28", close: "12.14", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "광주 CEO",             course: "ceo",   region: "gwangju",       gi: "67",  open: "09.28", close: "12.14", day: "화",        weeks: "12주", fee: 2900000 },
+  { name: "용인 CEO",             course: "ceo",   region: "yongin",        gi: "60",  open: "09.30", close: "12.16", day: "목",        weeks: "12주", fee: 2900000 },
+  { name: "울산 CEO",             course: "ceo",   region: "ulsan",         gi: "68",  open: "09.30", close: "12.23", day: "목",        weeks: "12주", fee: 2750000 },
+  { name: "서울 CEO",             course: "ceo",   region: "seoul",         gi: "108", open: "10.07", close: "12.23", day: "목",        weeks: "12주", fee: 4000000 },
+  { name: "대구 HIP",             course: "hip",   region: "daegu",         gi: "11",  open: "10.13", close: "11.10", day: "수",        weeks: "5주", fee: 1300000 },
+  { name: "서울 DYLP",            course: "dylp",  region: "seoul",         gi: "",    open: "10.14", close: "10.15", day: "목·금",     weeks: "2일", fee: 990000 },
+  { name: "대구 DCC",             course: "dcc",   region: "daegu",         gi: "78",  open: "10.19", close: "12.07", day: "화",        weeks: "8주", fee: 1300000 },
+  { name: "서울 HIP",             course: "hip",   region: "seoul",         gi: "",    open: "10.21", close: "10.22", day: "목·금",     weeks: "2일", fee: 1500000 },
+  { name: "서울 LTR",             course: "ltm",   region: "seoul",         gi: "",    open: "11.02", close: "12.21", day: "화",        weeks: "7주", fee: 1500000 },
+  { name: "서울 DCC",             course: "dcc",   region: "seoul",         gi: "",    open: "11.03", close: "12.22", day: "수",        weeks: "8주", fee: 1500000 },
+  { name: "진주 CEO",             course: "ceo",   region: "jinju",         gi: "78",  open: "11.08", close: "02.07", day: "월",        weeks: "12주", fee: 2700000 },
 ];
 
 // ------------------------------------------------------------
@@ -129,6 +171,9 @@ const REGIONS = {
   "jinju":         { name: "진주",           branch: "changwon", venue: "진주 지정 강의장 (등록 시 개별 안내)" },
   "mokpo":         { name: "목포",           branch: "gwangju",  venue: "목포 지정 강의장 (등록 시 개별 안내)" },
   "yeosu":         { name: "여수",           branch: "gwangju",  venue: "여수 지정 강의장 (등록 시 개별 안내)" },
+  // 나중에 더한 지역은 맨 뒤에 둔다 — 가운데 끼우면 지역 순서에 기대는 목록·문항 순번이 밀린다.
+  //   firstTerm: 그 지역의 첫 기수가 아직 수료 전 — '수료 동문'·'그 지역 동문 모임'을 말하는 문장을 쓰지 않는다. 첫 기수가 수료하면 뺄 것
+  "gunsan":        { name: "군산",           branch: "jeonbuk",  venue: "군산 지정 강의장 (등록 시 개별 안내)", firstTerm: true },
 };
 
 // ------------------------------------------------------------
@@ -141,7 +186,7 @@ const COURSES = {
     eng: "The Dale Carnegie CEO Course",
     tag: "관계 증진 · 협력 창출 · 리더십 발휘",
     short: "Since 1992, 전국 40여 도시에서 30,000명 이상의 CEO가 선택한 대한민국 대표 경영자 리더십 과정",
-    duration: "주 1회 × 12주 (저녁 과정)",
+    duration: "주 1회 × 12주 (저녁 과정 · 전북·군산은 기간이 다름)",
     target: "최고경영자 · 임원급 경영자 · 고위공무원 · 전문직",
   },
   dcc: {
@@ -177,7 +222,7 @@ const COURSES = {
     eng: "Leadership Training for Managers / Results",
     tag: "팀을 인큐베이팅하는 '프로세스 설계' 과정",
     short: "팀의 비전·목표·역할·회의·피드백까지, 팀 핵심 운영 프로세스를 직접 설계하는 실행형 매니저 과정",
-    duration: "주 1회(8시간) × 3회 (24시간)",
+    duration: "주 1회(8시간) × 3회 (24시간) · 2027년 서울 기수는 7주 과정",
     target: "스타트업 대표 · 팀 매니저 · 중간관리자",
   },
   dylp: {
@@ -195,7 +240,7 @@ const COURSES = {
     eng: "High Impact Presentations",
     tag: "공식적인 연설에서 일상적인 회의, 토론까지",
     short: "반복 연습과 코칭으로 어떤 상황에서도 능숙하고 탁월한 프레젠테이션 스킬을 만드는 과정",
-    duration: "1회(8시간) × 2회 (16시간)",
+    duration: "1회(8시간) × 2회 (16시간) · 진행 일정은 기수마다 다름",
     target: "프레젠테이션 스킬이 필요한 모든 직장인 · 리더",
   },
   tla: {
@@ -204,18 +249,18 @@ const COURSES = {
     eng: "The Leadership Advantage",
     tag: "휴먼사이드 리더십",
     short: "리더십 개관·자기경영·신뢰경영·조직경영을 다루는 임원·팀장급 리더십 세미나",
-    duration: "6주 과정",
+    duration: "5~6주 과정 (기수마다 다름)",
     target: "임원 · 사업부장 · 부문장 · 팀장 이상",
   },
-  // 2026-11-17 본사 안내문(카네기 청소년 리더십 과정)에 맞춤 — 이름 '청소년 데일카네기 코스' → '카네기 청소년 리더십 과정',
-  //   3일·초중고 → 2일 총 16시간(8개 모듈)·초6~고1. 주소(youth.html·<지역>-youth.html)는 그대로다
+  // 겨울방학 과정은 2일 총 16시간(8개 모듈)·초6~고1. 여름방학 과정은 3일로 예정돼 있고 세부 구성은 아직 정해지지 않았다.
+  //   주소(youth.html·<지역>-youth.html)는 그대로다
   youth: {
     slug: "youth", code: "YOUTH",
     name: "카네기 청소년 리더십 과정",
     eng: "Carnegie Youth Leadership Course",
     tag: "자신감 · 인간관계 · 커뮤니케이션 · 리더십",
-    short: "초등 6학년부터 고등 1학년까지, 이틀 동안 직접 말하고 발표하며 자신감과 인간관계, 리더십을 익히는 방학 집중 과정",
-    duration: "2일 집중 과정 (총 16시간 · 방학)",
+    short: "초등 6학년부터 고등 1학년까지, 방학에 직접 말하고 발표하며 자신감과 인간관계, 리더십을 익히는 집중 과정",
+    duration: "방학 집중 과정 (겨울 2일 16시간 · 여름 3일 예정)",
     target: "초등 6학년 ~ 고등 1학년",
   },
 };
@@ -347,4 +392,4 @@ const ALUMNI = [
   { branch: "gwangju",  region: "gwangju",       name: "광주",              acts: ["동문회 이·취임식", "골프대회", "바자회", "리프레쉬 교육 및 명사초청 한마음대잔치(연 1회)", "볼링회", "뮤직동호회", "독서동호회(월 1회)"] },
 ];
 
-module.exports = { BASE_URL, YEAR_LABEL, NEXT_TERM, FORM_ENDPOINT, PHONE, SCHEDULE, REGIONS, BRANCH, COURSES, REVIEWS, ALUMNI };
+module.exports = { BASE_URL, SCHEDULE_YEAR, YEAR_LABEL, NEXT_TERM, NEXT_OPTION, FORM_ENDPOINT, PHONE, SCHEDULE, REGIONS, BRANCH, COURSES, REVIEWS, ALUMNI };
